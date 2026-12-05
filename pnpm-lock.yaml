@@ -20,6 +20,9 @@ importers:
       '@astrojs/vercel':
         specifier: ^11.0.18
         version: 11.0.22(astro@7.4.14(@astrojs/markdown-remark@7.3.10)(@types/node@26.6.11)(@vercel/functions@3.12.1)(jiti@1.21.7)(yaml@2.9.1))
+      '@vercel/speed-insights':
+        specifier: ^2.1.1
+        version: 2.1.1
       astro:
         specifier: ^7.4.0
         version: 7.4.14(@astrojs/markdown-remark@7.3.10)(@types/node@26.6.11)(@vercel/functions@3.12.1)(jiti@1.21.7)(yaml@2.9.1)
@@ -854,6 +857,32 @@ packages:
 
   '@vercel/routing-utils@6.6.1':
     resolution: {integrity: sha512-rIVybdiezAVE4KZVjXRrKHUEoUNW1RzNTkcUR/0v1rsOnxn2EqNjleNP7HFoPlr0vfWvXUUtUKPTM7AFxIcJnw==}
+
+  '@vercel/speed-insights@2.1.1':
+    resolution: {integrity: sha512-gaaFVQ4Rv5IfuGU5qpvN1h+A+XvezAJZOMHAziapyWqLPzq3dmS+hUNeuAJcD55zUYAfrJIMTbSh39+xElp0+Q==}
+    peerDependencies:
+      '@sveltejs/kit': ^1 || ^2 || ^3 || ^3.0.0-next.0
+      next: '>= 13'
+      nuxt: '>= 3'
+      react: ^18 || ^19 || ^19.0.0-rc
+      svelte: '>= 4'
+      vue: ^3
+      vue-router: ^4 || ^5
+    peerDependenciesMeta:
+      '@sveltejs/kit':
+        optional: true
+      next:
+        optional: true
+      nuxt:
+        optional: true
+      react:
+        optional: true
+      svelte:
+        optional: true
+      vue:
+        optional: true
+      vue-router:
+        optional: true
 
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
@@ -3190,6 +3219,8 @@ snapshots:
       path-to-regexp-updated: path-to-regexp@6.3.0
     optionalDependencies:
       ajv: 6.15.0
+
+  '@vercel/speed-insights@2.1.1': {}
 
   '@xmldom/xmldom@0.9.12':
     optional: true
