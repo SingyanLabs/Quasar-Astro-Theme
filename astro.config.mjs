@@ -36,7 +36,6 @@ export default defineConfig({
   vite: {
     build: {
       cssMinify: true,
-      minify: 'esbuild',
       cssTarget: ['chrome80', 'safari13.1', 'firefox78'],
       rollupOptions: {
         output: {
