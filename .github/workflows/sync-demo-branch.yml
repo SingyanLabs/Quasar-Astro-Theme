@@ -45,7 +45,7 @@ jobs:
           pkg.dependencies['@vercel/analytics'] = 'latest';
           pkg.dependencies['@vercel/speed-insights'] = 'latest';
           pkg.scripts.build =
-            "astro build && node -e "const fs=require('fs');const p='.vercel/output/static/sitemap-index.xml';if(fs.existsSync(p))fs.renameSync(p,'.vercel/output/static/sitemap.xml')"";
+            'astro build && node -e "const fs=require(\'fs\');const p=\'.vercel/output/static/sitemap-index.xml\';if(fs.existsSync(p))fs.renameSync(p,\'.vercel/output/static/sitemap.xml\')"';
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8');
 
           // 2. Update astro.config.mjs: use @astrojs/vercel & demo.singyan.top
