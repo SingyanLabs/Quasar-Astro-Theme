@@ -1,0 +1,114 @@
+name: Sync Demo Branch for Vercel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-demo-branch
+  cancel-in-progress: true
+
+jobs:
+  sync-demo:
+    name: Prepare & Push Vercel Demo Branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Switch adapter, site URL, demo album & Vercel telemetry for Demo
+        run: |
+          node - << 'EOF'
+          const fs = require('fs');
+
+          // 1. Update package.json: swap @astrojs/node -> @astrojs/vercel + add @vercel/analytics & @vercel/speed-insights
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          delete pkg.dependencies['@astrojs/node'];
+          pkg.dependencies['@astrojs/vercel'] = '^11.0.18';
+          pkg.dependencies['@vercel/analytics'] = 'latest';
+          pkg.dependencies['@vercel/speed-insights'] = 'latest';
+          pkg.scripts.build =
+            'astro build && node -e "const fs=require(\'fs\');const p=\'.vercel/output/static/sitemap-index.xml\';if(fs.existsSync(p))fs.renameSync(p,\'.vercel/output/static/sitemap.xml\')"';
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+
+          // 2. Update astro.config.mjs: use @astrojs/vercel & demo.singyan.top
+          let cfg = fs.readFileSync('astro.config.mjs', 'utf8');
+          cfg = cfg.replace(
+            "import node from '@astrojs/node';",
+            "import vercel from '@astrojs/vercel';"
+          );
+          cfg = cfg.replace(
+            "adapter: node({ mode: 'standalone' }),",
+            "adapter: vercel(),"
+          );
+          cfg = cfg.replace(
+            /site:\s*'[^']+'/,
+            "site: 'https://demo.singyan.top'"
+          );
+          fs.writeFileSync('astro.config.mjs', cfg, 'utf8');
+
+          // 3. Update public/robots.txt sitemap URL
+          if (fs.existsSync('public/robots.txt')) {
+            let robots = fs.readFileSync('public/robots.txt', 'utf8');
+            robots = robots.replace(
+              /Sitemap:\s*\S+/,
+              'Sitemap: https://demo.singyan.top/sitemap.xml'
+            );
+            fs.writeFileSync('public/robots.txt', robots, 'utf8');
+          }
+
+          // 4. Inject demo Google Photos share ID only on demo branch
+          if (fs.existsSync('src/config.ts')) {
+            let siteCfg = fs.readFileSync('src/config.ts', 'utf8');
+            siteCfg = siteCfg.replace(
+              /googleSharedId:\s*['"][^'"]*['"]/,
+              "googleSharedId: 'PtUsaMmHbd132Z749'"
+            );
+            fs.writeFileSync('src/config.ts', siteCfg, 'utf8');
+          }
+
+          // 5. Inject official @vercel/analytics & @vercel/speed-insights Astro components into BaseLayout.astro
+          if (fs.existsSync('src/layouts/BaseLayout.astro')) {
+            let layout = fs.readFileSync('src/layouts/BaseLayout.astro', 'utf8');
+            if (!layout.includes('@vercel/analytics/astro')) {
+              layout = layout.replace(
+                "import { ClientRouter } from 'astro:transitions';",
+                "import { ClientRouter } from 'astro:transitions';\nimport Analytics from '@vercel/analytics/astro';\nimport SpeedInsights from '@vercel/speed-insights/astro';"
+              );
+              layout = layout.replace(
+                '  </head>',
+                '    <Analytics />\n    <SpeedInsights />\n  </head>'
+              );
+              fs.writeFileSync('src/layouts/BaseLayout.astro', layout, 'utf8');
+            }
+          }
+          EOF
+
+      - name: Update lockfile for Vercel build
+        run: pnpm install --no-frozen-lockfile --lockfile-only
+
+      - name: Push to demo branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan demo-deploy
+          git add -A
+          git commit -m "chore(demo): sync from main (${GITHUB_SHA::7}) for Vercel"
+          git push --force origin HEAD:refs/heads/demo

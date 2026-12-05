@@ -1,0 +1,817 @@
+/* 语阁（Notes）：星空下主题色文学书房布局与电影级动效 */
+@keyframes literaryBlurRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes starTwinkleA {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.88; }
+}
+
+@keyframes starTwinkleB {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.72; }
+}
+
+.notes-viewport .animate-entrance {
+  animation: literaryBlurRise 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 0.045s);
+}
+
+/* 1. 纯 CSS 星空幕布（零 JS，深色星海 / 浅色清透晨蓝） */
+.notes-starry-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 50% at 50% -5%, rgba(1, 94, 251, 0.22) 0%, rgba(10, 16, 36, 0.2) 45%, transparent 78%),
+    radial-gradient(ellipse 55% 38% at 85% 18%, rgba(56, 130, 255, 0.12) 0%, transparent 70%);
+}
+
+.notes-starry-backdrop::before,
+.notes-starry-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+}
+
+.notes-starry-backdrop::before {
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 28% 64%, rgba(186, 218, 255, 0.78), transparent),
+    radial-gradient(1.4px 1.4px at 44% 26%, rgba(226, 238, 255, 0.82), transparent),
+    radial-gradient(1px 1px at 67% 14%, rgba(255, 255, 255, 0.78), transparent),
+    radial-gradient(1.2px 1.2px at 82% 48%, rgba(164, 206, 255, 0.78), transparent),
+    radial-gradient(1px 1px at 91% 82%, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(1.1px 1.1px at 18% 86%, rgba(196, 224, 255, 0.72), transparent),
+    radial-gradient(1px 1px at 56% 78%, rgba(220, 234, 255, 0.7), transparent);
+  background-size: 380px 380px;
+  animation: starTwinkleA 7s ease-in-out infinite;
+}
+
+.notes-starry-backdrop::after {
+  background-image:
+    radial-gradient(1px 1px at 8% 42%, rgba(168, 206, 255, 0.65), transparent),
+    radial-gradient(1.3px 1.3px at 36% 12%, rgba(255, 255, 255, 0.76), transparent),
+    radial-gradient(1px 1px at 52% 54%, rgba(192, 222, 255, 0.64), transparent),
+    radial-gradient(1.1px 1.1px at 74% 32%, rgba(255, 255, 255, 0.74), transparent),
+    radial-gradient(1px 1px at 62% 90%, rgba(186, 218, 255, 0.65), transparent),
+    radial-gradient(1.2px 1.2px at 22% 30%, rgba(255, 255, 255, 0.68), transparent);
+  background-size: 520px 520px;
+  animation: starTwinkleB 10s ease-in-out infinite 2.5s;
+}
+
+/* 2. 主容器 */
+.notes-viewport {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  padding: 8.5rem 0 130px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.notes-container {
+  position: relative;
+  z-index: 1;
+  width: 90%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 38px;
+}
+
+/* 3. Focus 专注退场（配合 FLIP 无缝切换，彻底避免手风琴挤压与 gap 残留） */
+.notes-container.is-focus-mode {
+  gap: 0;
+}
+
+.notes-container.is-focus-mode .focus-hide {
+  display: none !important;
+}
+
+/* 4. 文学卷首头部（主题蓝星芒点缀） */
+.notes-header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.literary-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--themeColor, #015EFB);
+  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.star-glyph {
+  font-size: 0.8rem;
+  color: var(--themeColor, #015EFB);
+  text-shadow: 0 0 10px rgba(1, 94, 251, 0.55);
+}
+
+.eyebrow-rule {
+  flex: 1;
+  max-width: 84px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--themeColor, #015EFB), transparent);
+  opacity: 0.5;
+}
+
+.notes-viewport .main-title {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: clamp(2.4rem, 4.8vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.notes-viewport .subtitle {
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 1rem;
+  color: rgba(235, 238, 245, 0.58);
+  font-weight: 400;
+  line-height: 1.8;
+  max-width: 620px;
+}
+
+/* 5. 书签式分类筛选栏（主题蓝细线指示） */
+.notes-viewport .category-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.notes-viewport .filter-btn {
+  position: relative;
+  padding: 6px 2px;
+  background: transparent;
+  border: none;
+  color: rgba(235, 238, 245, 0.46);
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.notes-viewport .filter-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -15px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--themeColor, #015EFB);
+  box-shadow: 0 0 10px rgba(1, 94, 251, 0.6);
+  transform: scaleX(0);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notes-viewport .filter-btn:hover {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.notes-viewport .filter-btn.active {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.notes-viewport .filter-btn.active::after {
+  transform: scaleX(1);
+}
+
+/* 6. 文学目录列表 */
+.notes-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.note-item {
+  position: relative;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.34s ease,
+              background-color 0.32s ease,
+              border-color 0.32s ease,
+              padding 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:hover:not(.is-focused) {
+  background: linear-gradient(90deg, rgba(1, 94, 251, 0.06) 0%, rgba(255, 255, 255, 0.01) 65%, transparent 100%);
+}
+
+/* 隐藏态强制零高度零边框，彻底杜绝多条边框堆叠成粗条 */
+.note-item.hide-up,
+.note-item.hide-down,
+html.light-mode .note-item.hide-up,
+html.light-mode .note-item.hide-down {
+  opacity: 0 !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 solid transparent !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  contain: strict;
+}
+
+.note-item.hide-up { transform: translateY(-10px); }
+.note-item.hide-down { transform: translateY(10px); }
+
+.item-trigger {
+  padding: 30px 14px;
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  align-items: start;
+  gap: 20px;
+  cursor: pointer;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.notes-viewport .active-indicator {
+  position: absolute;
+  left: 0;
+  top: 26px;
+  bottom: 26px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, transparent, var(--themeColor, #015EFB), transparent);
+  box-shadow: 0 0 10px rgba(1, 94, 251, 0.65);
+  transform: scaleY(0);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:hover:not(.is-focused) .active-indicator {
+  transform: scaleY(1);
+}
+
+.folio-num {
+  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.32);
+  padding-top: 6px;
+  transition: color 0.25s ease;
+}
+
+.note-item:hover .folio-num {
+  color: var(--themeColor, #015EFB);
+}
+
+.item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:hover:not(.is-focused) .item-main {
+  transform: translateX(5px);
+}
+
+.item-top-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tag-star {
+  font-size: 0.64rem;
+  color: var(--themeColor, #015EFB);
+}
+
+.notes-viewport .category-tag {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--themeColor, #015EFB);
+  letter-spacing: 0.1em;
+}
+
+.quote-wrapper {
+  position: relative;
+  padding-left: 4px;
+}
+
+.bg-quote-mark {
+  position: absolute;
+  left: -0.45em;
+  top: -0.18em;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 3.1rem;
+  line-height: 1;
+  color: rgba(1, 94, 251, 0.16);
+  pointer-events: none;
+  user-select: none;
+  transition: color 0.3s ease, font-size 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:hover .bg-quote-mark {
+  color: rgba(1, 94, 251, 0.3);
+}
+
+.item-quote {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 1.24rem;
+  font-weight: 600;
+  color: #f4f6fa;
+  line-height: 1.65;
+  letter-spacing: 0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: font-size 0.38s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+}
+
+.note-item:hover .item-quote {
+  color: #ffffff;
+}
+
+.item-sub-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.84rem;
+  color: rgba(225, 230, 240, 0.48);
+  margin-top: 2px;
+}
+
+.meta-dash { opacity: 0.45; }
+.notes-viewport .item-title,
+.notes-viewport .item-author { color: inherit; font-weight: 400; }
+.dot-sep { margin: 0 4px 0 2px; opacity: 0.6; }
+
+.item-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  color: rgba(225, 230, 240, 0.35);
+  transition: opacity 0.25s ease, color 0.25s ease;
+}
+
+.read-cue {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transform: translateX(-5px);
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.icon-arrow {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+}
+
+.note-item:hover .item-action { color: var(--themeColor, #015EFB); }
+.note-item:hover .read-cue { opacity: 1; transform: translateX(0); }
+.note-item:hover .icon-arrow { transform: translateX(4px); }
+
+/* 7. 沉浸专注阅读卷页（Focus 展开态） */
+.item-expanded-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.48s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.38s ease 0.06s;
+}
+
+.item-expanded-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.book-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 26px 0 32px 0;
+}
+
+.divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.4), transparent);
+}
+
+.divider-star {
+  font-size: 0.8rem;
+  color: var(--themeColor, #015EFB);
+  text-shadow: 0 0 10px rgba(1, 94, 251, 0.5);
+}
+
+.book-article {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 1.12rem;
+  line-height: 2.25;
+  color: #e8ecf4;
+  text-align: justify;
+  letter-spacing: 0.03em;
+}
+
+.book-article p {
+  margin-bottom: 1.45em;
+  text-indent: 2em;
+}
+
+.book-article p:last-child {
+  margin-bottom: 0;
+}
+
+.bottom-back-bar {
+  display: flex;
+  justify-content: center;
+  margin: 3.4rem 0 0.5rem 0;
+}
+
+.back-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.58rem 1.35rem;
+  border-radius: 999px;
+  color: rgba(235, 238, 245, 0.82);
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.84rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.back-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.25s ease;
+}
+
+.back-link-btn:hover {
+  background: var(--themeColor, #015EFB);
+  border-color: var(--themeColor, #015EFB);
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(1, 94, 251, 0.35);
+}
+
+.back-link-btn:hover .back-icon {
+  transform: translateX(-3px);
+}
+
+.note-item.is-focused {
+  border: 1px solid rgba(1, 94, 251, 0.22) !important;
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(12, 18, 34, 0.82) 0%, rgba(8, 10, 16, 0.88) 100%) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(1, 94, 251, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  padding: 2.8rem 3.2rem 2.4rem;
+  transition: none;
+  will-change: transform, opacity, clip-path;
+}
+
+.note-item.is-focused .item-trigger {
+  display: block;
+  padding: 0;
+}
+
+.note-item.is-focused .active-indicator,
+.note-item.is-focused .folio-num,
+.note-item.is-focused .item-action {
+  display: none;
+}
+
+.note-item.is-focused .item-top-row {
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.note-item.is-focused .bg-quote-mark {
+  font-size: 5.2rem;
+  top: -0.22em;
+  left: -0.15em;
+  color: rgba(1, 94, 251, 0.18);
+}
+
+.note-item.is-focused .item-quote {
+  display: block;
+  -webkit-line-clamp: unset;
+  font-size: clamp(1.55rem, 3.2vw, 2.15rem);
+  line-height: 1.58;
+  color: #ffffff;
+  text-align: center;
+  margin: 10px 0 18px 0;
+  padding: 0 12px;
+}
+
+.note-item.is-focused .item-sub-meta {
+  justify-content: center;
+  font-size: 0.94rem;
+  color: rgba(210, 220, 238, 0.68);
+}
+
+.note-item.is-focused .item-expanded-wrapper {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.notes-viewport .empty-state {
+  padding: 4rem 1rem;
+  text-align: center;
+  color: #86868b;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+}
+
+/* 8. 移动端适配 */
+@media (max-width: 768px) {
+  .notes-viewport { padding: 6.8rem 0 96px 0; }
+  .item-trigger { grid-template-columns: 1fr auto; gap: 12px; padding: 22px 6px; }
+  .folio-num, .read-cue { display: none; }
+  .item-quote { font-size: 1.1rem; }
+  .note-item.is-focused { padding: 2rem 1.4rem 1.8rem; border-radius: 20px; }
+  .note-item.is-focused .item-quote { font-size: 1.4rem; text-align: left; padding: 0; }
+  .note-item.is-focused .item-top-row,
+  .note-item.is-focused .item-sub-meta { justify-content: flex-start; }
+  .book-article { font-size: 1.04rem; line-height: 2.05; }
+}
+
+/* 9. 浅色模式（清透晨蓝主题色书房） */
+html.light-mode .notes-starry-backdrop {
+  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(1, 94, 251, 0.08) 0%, rgba(245, 245, 247, 0) 75%);
+}
+html.light-mode .notes-starry-backdrop::before,
+html.light-mode .notes-starry-backdrop::after {
+  display: none;
+}
+
+html.light-mode .star-glyph,
+html.light-mode .divider-star { text-shadow: none; }
+html.light-mode .notes-viewport .main-title { color: #1d1d1f; }
+html.light-mode .notes-viewport .subtitle { color: #5c5c62; }
+
+html.light-mode .notes-viewport .category-filter-bar { border-bottom-color: rgba(0, 0, 0, 0.08); }
+html.light-mode .notes-viewport .filter-btn { color: rgba(29, 29, 31, 0.48); }
+html.light-mode .notes-viewport .filter-btn:hover { color: #1d1d1f; }
+html.light-mode .notes-viewport .filter-btn.active { color: #1d1d1f !important; }
+html.light-mode .notes-viewport .filter-btn::after { box-shadow: none; }
+
+html.light-mode .note-item { border-bottom-color: rgba(0, 0, 0, 0.08); }
+html.light-mode .note-item:hover:not(.is-focused) { background: rgba(1, 94, 251, 0.03); }
+html.light-mode .notes-viewport .active-indicator { box-shadow: none; }
+html.light-mode .folio-num { color: rgba(29, 29, 31, 0.34); }
+html.light-mode .bg-quote-mark { color: rgba(1, 94, 251, 0.12); }
+html.light-mode .item-quote { color: #1d1d1f; }
+html.light-mode .note-item:hover .item-quote { color: #000000; }
+html.light-mode .item-sub-meta { color: #6e6e73; }
+html.light-mode .item-action { color: rgba(0, 0, 0, 0.34); }
+
+html.light-mode .note-item.is-focused {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.07);
+}
+html.light-mode .note-item.is-focused .item-quote { color: #1d1d1f; }
+html.light-mode .note-item.is-focused .item-sub-meta { color: #6e6e73; }
+html.light-mode .divider-line { background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.3), transparent); }
+html.light-mode .book-article { color: #26262a; }
+html.light-mode .back-link-btn {
+  background: rgba(0, 0, 0, 0.035);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #3a3a3c;
+}
+html.light-mode .back-link-btn:hover {
+  background: var(--themeColor, #015EFB);
+  border-color: var(--themeColor, #015EFB);
+  color: #ffffff;
+}
+
+/* 10. 降级与减弱动效 */
+html.perf-degraded .notes-starry-backdrop::before,
+html.perf-degraded .notes-starry-backdrop::after { animation: none !important; }
+html.perf-degraded .notes-viewport .animate-entrance { animation: none !important; opacity: 1 !important; filter: none !important; }
+html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .notes-starry-backdrop::before,
+  .notes-starry-backdrop::after,
+  .notes-viewport .animate-entrance { animation: none !important; opacity: 1 !important; filter: none !important; }
+}
+
+/* 11. 此刻一语（每次刷新随机抽取的卷首拾句卡） */
+.featured-epigraph {
+  position: relative;
+  padding: 26px 30px 24px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(1, 94, 251, 0.08) 0%, rgba(16, 20, 32, 0.62) 55%, rgba(255, 255, 255, 0.02) 100%);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.featured-epigraph:hover {
+  border-color: rgba(1, 94, 251, 0.34);
+  box-shadow: 0 18px 46px rgba(1, 94, 251, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.epigraph-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.epigraph-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--themeColor, #015EFB);
+}
+
+.epigraph-star {
+  font-size: 0.72rem;
+}
+
+.epigraph-sep {
+  opacity: 0.4;
+}
+
+.epigraph-cat {
+  color: rgba(235, 238, 245, 0.58);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.epigraph-shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(235, 238, 245, 0.72);
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.epigraph-shuffle-btn svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.epigraph-shuffle-btn:hover {
+  border-color: var(--themeColor, #015EFB);
+  color: #ffffff;
+  background: rgba(1, 94, 251, 0.18);
+}
+
+.epigraph-shuffle-btn.is-spinning svg {
+  transform: rotate(360deg);
+}
+
+.epigraph-body {
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.epigraph-mark {
+  position: absolute;
+  left: -10px;
+  top: -16px;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 4rem;
+  line-height: 1;
+  color: rgba(1, 94, 251, 0.16);
+  pointer-events: none;
+  user-select: none;
+}
+
+.epigraph-text {
+  margin: 0;
+  padding-left: 16px;
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: clamp(1.22rem, 2.2vw, 1.52rem);
+  font-weight: 600;
+  line-height: 1.68;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+.epigraph-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 16px;
+}
+
+.epigraph-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.86rem;
+  color: rgba(220, 226, 240, 0.56);
+}
+
+.epigraph-dash {
+  opacity: 0.45;
+}
+
+.epigraph-open-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.78rem;
+  color: rgba(220, 226, 240, 0.42);
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.epigraph-open-cue svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.25s ease;
+}
+
+.epigraph-body:hover .epigraph-open-cue {
+  color: var(--themeColor, #015EFB);
+}
+
+.epigraph-body:hover .epigraph-open-cue svg {
+  transform: translateX(3px);
+}
+
+html.light-mode .featured-epigraph {
+  background: linear-gradient(155deg, rgba(1, 94, 251, 0.045) 0%, #ffffff 62%);
+  border-color: rgba(0, 0, 0, 0.075);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+}
+html.light-mode .featured-epigraph:hover {
+  border-color: rgba(1, 94, 251, 0.28);
+  box-shadow: 0 14px 36px rgba(1, 94, 251, 0.08);
+}
+html.light-mode .epigraph-cat { color: rgba(29, 29, 31, 0.5); }
+html.light-mode .epigraph-shuffle-btn {
+  background: rgba(0, 0, 0, 0.035);
+  border-color: rgba(0, 0, 0, 0.08);
+  color: #48484a;
+}
+html.light-mode .epigraph-shuffle-btn:hover {
+  background: var(--themeColor, #015EFB);
+  border-color: var(--themeColor, #015EFB);
+  color: #ffffff;
+}
+html.light-mode .epigraph-text { color: #1d1d1f; }
+html.light-mode .epigraph-meta { color: #6e6e73; }
+html.light-mode .epigraph-open-cue { color: rgba(0, 0, 0, 0.36); }
+html.perf-degraded .featured-epigraph { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+@media (max-width: 640px) {
+  .featured-epigraph { padding: 20px 18px; }
+  .epigraph-text { padding-left: 8px; font-size: 1.15rem; }
+  .epigraph-footer { padding-left: 8px; flex-wrap: wrap; }
+}

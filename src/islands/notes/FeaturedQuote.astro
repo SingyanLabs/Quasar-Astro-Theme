@@ -1,0 +1,65 @@
+---
+interface Props {
+  initialItem?: {
+    id: string;
+    category?: string;
+    quote?: string;
+    title?: string;
+    author?: string;
+  } | null;
+}
+
+const { initialItem } = Astro.props;
+const initialQuote = initialItem?.quote || initialItem?.title || '';
+const initialTitle = initialItem?.title || '';
+const initialAuthor = initialItem?.author || '';
+const initialCategory = initialItem?.category || '摘录';
+const initialId = initialItem?.id || '';
+---
+
+{initialItem && (
+  <section
+    class="featured-epigraph focus-hide animate-entrance"
+    id="notes-featured-epigraph"
+    data-featured-id={initialId}
+    style="--stagger: 1.5;"
+    aria-label="此刻一语"
+  >
+    <div class="epigraph-top">
+      <div class="epigraph-label">
+        <span class="epigraph-star" aria-hidden="true">✦</span>
+        <span>此刻一语</span>
+        <span class="epigraph-sep" aria-hidden="true">·</span>
+        <span class="epigraph-cat" id="featured-quote-cat">{initialCategory}</span>
+      </div>
+
+      <button type="button" class="epigraph-shuffle-btn" id="featured-shuffle-btn" aria-label="随机换一句">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/>
+          <path d="M21 3v5h-5"/>
+        </svg>
+        <span>换一句</span>
+      </button>
+    </div>
+
+    <div class="epigraph-body" id="featured-quote-trigger" role="button" tabindex="0">
+      <span class="epigraph-mark" aria-hidden="true">“</span>
+      <blockquote class="epigraph-text" id="featured-quote-text">{initialQuote}</blockquote>
+      <div class="epigraph-footer">
+        <div class="epigraph-meta" id="featured-quote-meta">
+          <span class="epigraph-dash" aria-hidden="true">——</span>
+          <span id="featured-quote-title">《{initialTitle}》</span>
+          <span id="featured-quote-author" style={initialAuthor ? '' : 'display:none;'}>
+            <span class="dot-sep">·</span>{initialAuthor}
+          </span>
+        </div>
+        <span class="epigraph-open-cue" aria-hidden="true">
+          <span>品读全文</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6"/>
+          </svg>
+        </span>
+      </div>
+    </div>
+  </section>
+)}

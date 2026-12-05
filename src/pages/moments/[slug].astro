@@ -1,0 +1,455 @@
+---
+export const prerender = true;
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+import { SITE_CONFIG } from '../../config';
+
+export async function getStaticPaths() {
+  const allMoments = await getCollection('moments');
+  return allMoments.map((entry) => ({
+    params: { slug: entry.id },
+    props: { activeEntry: entry },
+  }));
+}
+
+const { activeEntry } = Astro.props;
+const { slug } = Astro.params;
+const allMoments = await getCollection('moments');
+
+const getYear = (m: any) => {
+  if (m.data.year) return String(m.data.year).replace(/年$/, '').trim();
+  const timeStr = String(m.data.time || m.data.date || '');
+  const match = timeStr.match(/(20\d{2}|\d{4})/);
+  return match ? match[1] : '';
+};
+
+const getMonth = (m: any) => {
+  if (m.data.month) return String(m.data.month).trim();
+  const timeStr = String(m.data.time || m.data.date || '');
+  const match = timeStr.match(/(\d{1,2})月/);
+  if (match) return `${parseInt(match[1], 10)}月`;
+  const matchDash = timeStr.match(/-\d{2}-/);
+  if (matchDash) return `${parseInt(matchDash[0].replace(/-/g, ''), 10)}月`;
+  return '';
+};
+
+const parseMomentTimestamp = (m: any) => {
+  const raw = String(m.data.time || m.data.date || '');
+  const yr = getYear(m) || '2026';
+  const moStr = getMonth(m);
+  const mo = moStr ? moStr.replace('月', '') : '';
+  const dy = m.data.day ? String(m.data.day) : '';
+
+  const timeMatch = raw.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const hours = timeMatch ? parseInt(timeMatch[1], 10) : 0;
+  const minutes = timeMatch ? parseInt(timeMatch[2], 10) : 0;
+  const seconds = timeMatch && timeMatch[3] ? parseInt(timeMatch[3], 10) : 0;
+
+  if (yr && mo && dy) {
+    return new Date(parseInt(yr, 10), parseInt(mo, 10) - 1, parseInt(dy, 10), hours, minutes, seconds).getTime();
+  }
+
+  const cleaned = raw.replace(/年|月/g, '-').replace(/日/g, ' ').trim();
+  const parsed = new Date(cleaned).getTime();
+  return isNaN(parsed) ? 0 : parsed;
+};
+
+const sortedMoments = allMoments.sort((a, b) => parseMomentTimestamp(b) - parseMomentTimestamp(a));
+const years = Array.from(new Set(sortedMoments.map(getYear))).filter(Boolean).sort().reverse();
+const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).sort((a, b) => parseInt(a) - parseInt(b));
+
+const activeData: any = activeEntry.data || {};
+const momentTitle = activeData.title || String(slug);
+const momentBody = (activeEntry.body || '').replace(/\s+/g, ' ').trim();
+const momentDesc = (momentBody || activeData.subtitle || `${momentTitle} · ${SITE_CONFIG.title}`).slice(0, 160);
+const momentImage = activeData.thumbnail || activeData.images?.[0] || undefined;
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://example.com';
+const momentJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SocialMediaPosting',
+  headline: momentTitle,
+  articleBody: momentBody || activeData.subtitle || momentTitle,
+  description: momentDesc,
+  url: `${siteOrigin}/moments/${encodeURIComponent(String(slug))}`,
+  ...(momentImage ? { image: momentImage } : {}),
+  ...(activeData.location ? { contentLocation: { '@type': 'Place', name: activeData.location } } : {}),
+  author: { '@type': 'Person', name: SITE_CONFIG.author || SITE_CONFIG.logo || 'Quasar' },
+  publisher: { '@type': 'Organization', name: SITE_CONFIG.title },
+};
+---
+
+<BaseLayout
+  type="article"
+  title={`${momentTitle} | Moments - ${SITE_CONFIG.title}`}
+  description={momentDesc}
+  image={momentImage}
+  jsonLd={momentJsonLd}
+>
+  <div class="split-viewport" data-active-slug={slug}>
+    <aside class="sidebar-timeline animate-sidebar">
+      <div class="timeline-header animate-header">
+        <h2>Moments</h2>
+        <div class="filter-selectors">
+          <div class="custom-dropdown" id="year-dropdown" data-value="all">
+            <button type="button" class="custom-dropdown-btn" aria-label="选择年份">
+              <span class="dropdown-label">年份</span>
+              <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="custom-dropdown-menu">
+              <div class="custom-dropdown-item selected" data-value="all">全部年份</div>
+              {years.map(y => <div class="custom-dropdown-item" data-value={y}>{y}年</div>)}
+            </div>
+          </div>
+
+          <div class="custom-dropdown" id="month-dropdown" data-value="all">
+            <button type="button" class="custom-dropdown-btn" aria-label="选择月份">
+              <span class="dropdown-label">月份</span>
+              <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="custom-dropdown-menu">
+              <div class="custom-dropdown-item selected" data-value="all">全月</div>
+              {months.map(m => <div class="custom-dropdown-item" data-value={m}>{m}</div>)}
+            </div>
+          </div>
+
+          <button id="view-mode-btn" class="minimal-btn mobile-only" aria-label="切换视图">
+            <svg class="icon-feed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            <svg class="icon-list" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="timeline-list">
+        {sortedMoments.map((item, index) => {
+          const itemId = item.id || item.slug;
+          const itemYear = getYear(item);
+          const itemMonth = getMonth(item);
+          const thumbUrl = item.data.thumbnail || item.data.images?.[0];
+          return (
+            <a
+              href={`/moments/${encodeURIComponent(itemId)}`} data-astro-prefetch="false"
+              class={`timeline-item animate-item ${itemId === slug ? 'active' : ''}`}
+              data-id={itemId}
+              data-title={item.data.title}
+              data-year={itemYear}
+              data-month={itemMonth}
+              style={`animation-delay: ${index * 0.04}s; text-decoration: none; color: inherit;`}
+            >
+              <div class="date-col">
+                <span class="day-num">{item.data.day || '01'}</span>
+                <span class="month-text">{itemMonth || '1月'}</span>
+              </div>
+              <div class="thumb-col">
+                <img data-src={thumbUrl} alt={item.data.title} class="lazy-img" />
+              </div>
+              <div class="info-col">
+                <div class="item-title">{item.data.title}</div>
+                <div class="item-sub">{item.data.subtitle}</div>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </aside>
+
+    <section class="main-detail-area" aria-label="时刻详情">
+      <div class="detail-scroll-container">
+        {sortedMoments.map((item, index) => {
+          const itemId = item.id || item.slug;
+          const hasInitialLikes = item.data.likes && item.data.likes.length > 0;
+          return (
+            <article 
+              class={`detail-card ${itemId === slug ? 'active' : ''}`} 
+              data-detail-id={itemId}
+              data-title={item.data.title}
+            >
+              <div class="detail-user-header animate-el">
+                <div class="avatar-box">
+                  {SITE_CONFIG.avatar?.src ? (
+                    <img src={SITE_CONFIG.avatar.src} alt={SITE_CONFIG.author || "Avatar"} class="avatar-img" />
+                  ) : (
+                    <span>{SITE_CONFIG.author ? SITE_CONFIG.author.charAt(0).toUpperCase() : 'C'}</span>
+                  )}
+                </div>
+                <div class="user-meta">
+                  <h3 class="author-name">{SITE_CONFIG.author || SITE_CONFIG.logo}</h3>
+                  <p class="detail-title-text">{item.data.title || SITE_CONFIG.subtitle}</p>
+                </div>
+              </div>
+
+              <div class="detail-desc animate-el">{item.body}</div>
+
+              {item.data.images && item.data.images.length > 0 && (
+                <div class={`detail-media-grid count-${Math.min(item.data.images.length, 9)} animate-el`}>
+                  {item.data.images.map((img: string, imgIdx: number) => (
+                    <div class="media-box" data-moment-id={itemId} data-index={imgIdx}>
+                      <img data-src={img} alt="" class="lazy-img" />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div class="detail-time-row animate-el">
+                <div class="time-location-group">
+                  <span>{item.data.time}</span>
+                  {item.data.location && (
+                    <span class="location-tag">
+                      <svg class="loc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                      {item.data.location}
+                    </span>
+                  )}
+                </div>
+                <button class="post-like-btn" data-moment-id={itemId} aria-label="点赞">
+                  <span class="like-heart">♥</span>
+                </button>
+              </div>
+
+              <div class="likes-section animate-el" style={!hasInitialLikes ? "display: none;" : ""}>
+                <span class="likes-icon-row">♥</span>
+                <div class="likes-avatars">
+                  <span class="avatar-tag my-like-tag">我</span>
+                  {hasInitialLikes && item.data.likes.map((u: string) => <span class="avatar-tag">{u}</span>)}
+                </div>
+              </div>
+
+              {item.data.comments && item.data.comments.length > 0 && (
+                <div class="comments-section animate-el">
+                  {item.data.comments.map((c: any) => (
+                    <div class="comment-row">
+                      <div class="comment-main">
+                        <span class="c-user">{c.user}:</span>
+                        <span class="c-text">{c.text}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  </div>
+
+  <script id="moments-json" type="application/json">
+    {JSON.stringify(sortedMoments.map(m => ({
+      id: m.id || m.slug,
+      title: m.data.title,
+      subtitle: m.data.subtitle || '',
+      time: m.data.time,
+      location: m.data.location || '',
+      body: m.body || '',
+      images: m.data.images || [],
+      likes: m.data.likes || [],
+      comments: m.data.comments || []
+    })))}
+  </script>
+</BaseLayout>
+
+<script src="../../islands/moments/engine.js"></script>
+
+<style is:global id="moments-style">
+  @import "../../islands/moments/style.css";
+
+  article.detail-card {
+    position: relative !important;
+  }
+
+  .post-like-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.45);
+    transition: transform 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275), color 0.2s ease;
+    user-select: none;
+  }
+
+  .post-like-btn:active {
+    transform: scale(1.35);
+  }
+
+  .post-like-btn.liked, .post-like-btn.liked .like-heart {
+    color: #ff4757 !important;
+  }
+
+  .avatar-tag.my-like-tag {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    max-width: 0;
+    opacity: 0;
+    transform: scale(0.3) translateX(-10px);
+    margin-right: 0;
+    padding: 0;
+    border: 0px solid rgba(255, 71, 87, 0.35);
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+    vertical-align: middle;
+    background: rgba(255, 71, 87, 0.18) !important;
+    color: #ff4757 !important;
+    font-weight: 700;
+    border-radius: 12px;
+    transition: max-width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+                opacity 0.25s ease,
+                transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+                margin-right 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+                padding 0.35s ease,
+                border-width 0.2s ease;
+  }
+
+  .avatar-tag.my-like-tag.active {
+    max-width: 42px;
+    opacity: 1;
+    transform: scale(1) translateX(0);
+    margin-right: 6px;
+    padding: 2px 8px;
+    border-width: 1px;
+  }
+
+  .qm-heart-anim-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 240px;
+    height: 240px;
+    margin-top: -120px;
+    margin-left: -120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+    z-index: 99;
+  }
+
+  .qm-anim-glow {
+    position: absolute;
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 71, 87, 0.28) 0%, rgba(255, 107, 129, 0.08) 61.8%, transparent 100%);
+    animation: qmGoldenAura 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .qm-anim-ring {
+    position: absolute;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 1.2px solid rgba(255, 71, 87, 0.85);
+    animation: qmGoldenRing 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+  }
+
+  .qm-anim-dots {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+
+  .qm-anim-dots .dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4.5px;
+    height: 4.5px;
+    margin-top: -2.25px;
+    margin-left: -2.25px;
+    border-radius: 50%;
+    animation: qmGoldenDot 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .dot.d1 { --angle: 0deg;   background: #ff4757; }
+  .dot.d2 { --angle: 45deg;  background: #ff6b81; }
+  .dot.d3 { --angle: 90deg;  background: #ffa502; }
+  .dot.d4 { --angle: 135deg; background: #ff4757; }
+  .dot.d5 { --angle: 180deg; background: #ff6b81; }
+  .dot.d6 { --angle: 225deg; background: #ffa502; }
+  .dot.d7 { --angle: 270deg; background: #ff4757; }
+  .dot.d8 { --angle: 315deg; background: #ff6b81; }
+
+  .qm-anim-heart {
+    width: 72px !important;
+    height: 72px !important;
+    min-width: 72px !important;
+    min-height: 72px !important;
+    display: block !important;
+    z-index: 2;
+    filter: drop-shadow(0 8px 24px rgba(255, 71, 87, 0.45));
+    animation: qmGoldenHeart 0.85s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+
+  @keyframes qmGoldenHeart {
+    0% {
+      opacity: 0;
+      transform: scale(0) rotate(-12deg);
+    }
+    38% {
+      opacity: 1;
+      transform: scale(1.18) rotate(0deg);
+    }
+    58% {
+      opacity: 1;
+      transform: scale(0.96) rotate(0deg);
+    }
+    78% {
+      opacity: 1;
+      transform: scale(1.02) rotate(0deg);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.06) translateY(-18px);
+    }
+  }
+
+  @keyframes qmGoldenAura {
+    0% { opacity: 0; transform: scale(0.382); }
+    40% { opacity: 1; transform: scale(1.272); }
+    100% { opacity: 0; transform: scale(2.058); }
+  }
+
+  @keyframes qmGoldenRing {
+    0% {
+      opacity: 1;
+      transform: scale(0.618);
+      border-width: 1.618px;
+    }
+    61.8% {
+      opacity: 0.8;
+      transform: scale(1.618);
+      border-width: 1px;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.618);
+      border-width: 0.5px;
+    }
+  }
+
+  @keyframes qmGoldenDot {
+    0% {
+      opacity: 0;
+      transform: rotate(var(--angle)) translateY(0px) scale(0.382);
+    }
+    40% {
+      opacity: 1;
+      transform: rotate(var(--angle)) translateY(-72px) scale(1.272);
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(var(--angle)) translateY(-116px) scale(0);
+    }
+  }
+
+  html.light-mode .post-like-btn {
+    color: rgba(0, 0, 0, 0.35);
+  }
+  html.light-mode .post-like-btn.liked {
+    color: #ff4757 !important;
+  }
+</style>

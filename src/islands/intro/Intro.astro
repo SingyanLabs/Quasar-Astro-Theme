@@ -1,0 +1,42 @@
+---
+import IntroWord from './IntroWord.astro';
+---
+<div id="intro-container" aria-hidden="true">
+  <IntroWord />
+</div>
+
+<script is:inline>
+  if (window._introHasPlayed || document.documentElement.classList.contains('perf-degraded')) {
+    const introEl = document.getElementById('intro-container');
+    if (introEl) introEl.style.display = 'none';
+  }
+</script>
+
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+  import { initIntroEngine } from './engine.js';
+
+  registerIsland('intro-island', {
+    selector: '#intro-container',
+    strategy: 'immediate',
+    mount({ signal }) {
+      return initIntroEngine(signal);
+    },
+  });
+</script>
+
+<style>
+  #intro-container {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: #030303;
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+  :global(html.light-mode) #intro-container { background-color: #030303 !important; }
+</style>

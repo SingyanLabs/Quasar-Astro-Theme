@@ -1,0 +1,92 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_CONFIG, NOTES_CONFIG } from '../config';
+import { getCollection, render } from 'astro:content';
+
+import NotesHeader from '../islands/notes/Header.astro';
+import FeaturedQuote from '../islands/notes/FeaturedQuote.astro';
+import CategoryFilter from '../islands/notes/CategoryFilter.astro';
+import NoteItem from '../islands/notes/NoteItem.astro';
+import '../islands/notes/style.css';
+
+const serifFontHref = 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap';
+
+let noteItems: any[] = [];
+let categories: string[] = ['全部'];
+
+try {
+  const rawEntries = await getCollection('notes');
+
+  if (rawEntries && rawEntries.length > 0) {
+    noteItems = (
+      await Promise.all(
+        rawEntries.map(async (entry) => {
+          try {
+            const rendered = await render(entry);
+            return {
+              ...entry.data,
+              id: entry.id,
+              Content: rendered.Content,
+              rawBody: entry.body || '',
+            };
+          } catch (err) {
+            if (import.meta.env.DEV) {
+              console.error(`[Notes DEV] 文件 ${entry?.id} 解析异常:`, err);
+            }
+            return null;
+          }
+        })
+      )
+    ).filter(Boolean);
+
+    const catSet = new Set<string>();
+    noteItems.forEach((item) => {
+      if (item?.category) catSet.add(item.category);
+    });
+    categories = ['全部', ...Array.from(catSet)];
+  }
+} catch (e) {
+  if (import.meta.env.DEV) {
+    console.error('[Notes DEV] Content collection 加载失败:', e);
+  }
+}
+---
+
+<BaseLayout
+  title={`Notes | ${SITE_CONFIG.title}`}
+  description={`${NOTES_CONFIG.tagline}\n${NOTES_CONFIG.subtitle}`}
+>
+  <Fragment slot="head">
+    <link rel="preload" as="style" href={serifFontHref} onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href={serifFontHref} /></noscript>
+  </Fragment>
+
+  <notes-widget class="notes-viewport">
+    <div class="notes-starry-backdrop" aria-hidden="true"></div>
+    <div class="notes-container" id="notes-container">
+      <NotesHeader
+        tagline={NOTES_CONFIG.tagline}
+        title={NOTES_CONFIG.title}
+        subtitle={NOTES_CONFIG.subtitle}
+      />
+
+      <FeaturedQuote initialItem={noteItems[0] || null} />
+
+      <CategoryFilter categories={categories} />
+
+      <section class="notes-list" id="notes-list" aria-label="语阁列表">
+        {noteItems.length > 0 ? (
+          noteItems.map((item, index) => (
+            <NoteItem item={item} index={index} />
+          ))
+        ) : (
+          <div class="empty-state">
+            <p>暂无内容，请在 <code>src/content/notes/</code> 目录下添加 Markdown 文件。</p>
+          </div>
+        )}
+      </section>
+    </div>
+  </notes-widget>
+</BaseLayout>
+
+<script src="../islands/notes/widget.js"></script>

@@ -1,0 +1,349 @@
+---
+interface Props {
+  pageTitle?: string;
+  pageSubtitle?: string;
+  targetUrl: string;
+}
+
+const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机前往志同道合的技术与创作者小窝', targetUrl } = Astro.props;
+---
+
+<canvas class="relay-star-canvas" id="relay-star-canvas" aria-hidden="true"></canvas>
+
+<div class="relay-stage" id="relay-stage">
+  <div class="relay-singularity-space" aria-hidden="true"></div>
+
+  <div class="relay-info">
+    <span class="relay-tag">// RELAY TRANSITING</span>
+    <h1 class="relay-title">{pageTitle}</h1>
+    <p class="relay-subtitle">{pageSubtitle}</p>
+  </div>
+
+  <div class="progress-track">
+    <div class="progress-fill"></div>
+  </div>
+
+  <a href={targetUrl} class="subtle-fallback" id="manual-fallback-link">
+    若未自动跳转，点击此处直接前往 &rarr;
+  </a>
+</div>
+
+<script>
+  const startQuasarConvergence = () => {
+    const canvas = document.getElementById('relay-star-canvas') as HTMLCanvasElement | null;
+    if (!canvas || canvas.dataset.animStarted === 'true') return;
+    canvas.dataset.animStarted = 'true';
+
+    const degraded =
+      document.documentElement.classList.contains('perf-degraded') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (degraded) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const spaceEl = document.querySelector('.relay-singularity-space');
+
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let cx = w / 2;
+    let cy = h * 0.4;
+
+    const resize = () => {
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (spaceEl) {
+        const r = spaceEl.getBoundingClientRect();
+        cx = r.left + r.width / 2;
+        cy = r.top + r.height / 2;
+      } else {
+        cx = w / 2;
+        cy = h * 0.4;
+      }
+    };
+    resize();
+
+    const maxR = Math.hypot(w, h) * 0.52;
+    const STAR_COUNT = 72;
+
+    interface Star {
+      angle: number;
+      startDist: number;
+      curve: number;
+      radius: number;
+      delay: number;
+      isAccent: boolean;
+      history: Array<{ x: number; y: number }>;
+    }
+
+    const stars: Star[] = Array.from({ length: STAR_COUNT }, (_, i) => {
+      const angle = i * 2.399963 + (Math.random() - 0.5) * 0.28;
+      const startDist = (0.3 + Math.random() * 0.7) * maxR;
+      return {
+        angle,
+        startDist,
+        curve: 0.36 + Math.random() * 0.34,
+        radius: 0.8 + Math.random() * 0.9,
+        delay: Math.random() * 0.22,
+        isAccent: i % 3 === 0,
+        history: [],
+      };
+    });
+
+    const CONVERGE_MS = 1600;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const easeInOutQuart = (t: number) =>
+      t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+    const render = (now: number) => {
+      const isLight = document.documentElement.classList.contains('light-mode');
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / CONVERGE_MS, 1);
+      const energy = easeInOutQuart(progress);
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. 单次归结：72 颗纤细锐利的星点沿流畅细光丝弧线汇入中心，到达即融于星核
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const t = (elapsed / CONVERGE_MS) - s.delay;
+        if (t <= 0 || t >= 1) continue;
+
+        const pull = easeInOutQuart(t);
+        const dist = s.startDist * (1 - pull);
+        const theta = s.angle + s.curve * pull;
+        const x = cx + Math.cos(theta) * dist;
+        const y = cy + Math.sin(theta) * dist;
+
+        s.history.push({ x, y });
+        if (s.history.length > 8) s.history.shift();
+
+        const fadeIn = Math.min(1, t / 0.14);
+        const fadeOut = 1 - Math.pow(t, 5);
+        const alpha = fadeIn * fadeOut;
+
+        // 极细顺滑曲线尾迹
+        if (s.history.length > 2) {
+          for (let k = 1; k < s.history.length; k++) {
+            const segAlpha = (k / s.history.length) * alpha * (isLight ? 0.34 : 0.42);
+            ctx.strokeStyle = s.isAccent
+              ? (isLight ? `rgba(1, 94, 251, ${segAlpha})` : `rgba(96, 165, 250, ${segAlpha})`)
+              : (isLight ? `rgba(30, 58, 138, ${segAlpha * 0.7})` : `rgba(255, 255, 255, ${segAlpha})`);
+            ctx.lineWidth = s.radius * (0.4 + (k / s.history.length) * 0.55);
+            ctx.beginPath();
+            ctx.moveTo(s.history[k - 1].x, s.history[k - 1].y);
+            ctx.lineTo(s.history[k].x, s.history[k].y);
+            ctx.stroke();
+          }
+        }
+
+        // 锐利微星点
+        ctx.fillStyle = s.isAccent
+          ? (isLight ? '#015EFB' : '#93c5fd')
+          : (isLight ? '#1e3a8a' : '#ffffff');
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(x, y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 2. 极简高级中央类星体光珠（无尖角贴图感，纯粹的玻璃质感球体 + 细微流光轨道环）
+      const breathe = 1 + Math.sin(elapsed * 0.0024) * 0.035;
+
+      // 2a. 深邃柔顺的底层蓝光氛围（大半径低饱和，呈现空气感）
+      const mistR = (42 + energy * 58) * breathe;
+      const mistGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, mistR);
+      if (isLight) {
+        mistGrad.addColorStop(0, `rgba(1, 94, 251, ${0.14 + energy * 0.22})`);
+        mistGrad.addColorStop(0.45, `rgba(59, 130, 246, ${0.05 + energy * 0.09})`);
+        mistGrad.addColorStop(1, 'rgba(1, 94, 251, 0)');
+      } else {
+        mistGrad.addColorStop(0, `rgba(1, 94, 251, ${0.24 + energy * 0.34})`);
+        mistGrad.addColorStop(0.45, `rgba(1, 94, 251, ${0.08 + energy * 0.14})`);
+        mistGrad.addColorStop(1, 'rgba(1, 94, 251, 0)');
+      }
+      ctx.fillStyle = mistGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mistR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2b. 极细精密轨道环 + 缓缓流转的金属高光弧
+      const ringR = 24 + (1 - energy) * 14;
+      ctx.strokeStyle = isLight ? 'rgba(0, 0, 0, 0.07)' : 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const glintAngle = elapsed * 0.0018 - Math.PI / 2;
+      ctx.strokeStyle = isLight ? 'rgba(1, 94, 251, 0.55)' : 'rgba(147, 197, 253, 0.72)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, glintAngle, glintAngle + 0.85);
+      ctx.stroke();
+
+      // 2c. 纯粹光学点光源（无硬边缘、无立体球塑料感，同心高斯自然衰减）
+      const coreR = (14 + energy * 18) * breathe;
+      const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+      if (isLight) {
+        coreGrad.addColorStop(0, 'rgba(1, 94, 251, 0.96)');
+        coreGrad.addColorStop(0.16, 'rgba(1, 94, 251, 0.68)');
+        coreGrad.addColorStop(0.42, 'rgba(59, 130, 246, 0.22)');
+        coreGrad.addColorStop(1, 'rgba(1, 94, 251, 0)');
+      } else {
+        coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        coreGrad.addColorStop(0.14, 'rgba(224, 242, 254, 0.88)');
+        coreGrad.addColorStop(0.36, 'rgba(59, 130, 246, 0.36)');
+        coreGrad.addColorStop(0.68, 'rgba(1, 94, 251, 0.08)');
+        coreGrad.addColorStop(1, 'rgba(1, 94, 251, 0)');
+      }
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 3. 单次归结完成的极细柔光扩散波（仅一次）
+      if (elapsed > CONVERGE_MS * 0.82) {
+        const waveT = Math.min((elapsed - CONVERGE_MS * 0.82) / 900, 1);
+        if (waveT < 1) {
+          const waveR = ringR + easeOutCubic(waveT) * 78;
+          ctx.strokeStyle = isLight
+            ? `rgba(1, 94, 251, ${(1 - waveT) * 0.28})`
+            : `rgba(147, 197, 253, ${(1 - waveT) * 0.34})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+
+    const cleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+    window.addEventListener('resize', resize);
+    document.addEventListener('astro:before-swap', cleanup, { once: true });
+  };
+
+  document.addEventListener('DOMContentLoaded', startQuasarConvergence);
+  document.addEventListener('astro:page-load', startQuasarConvergence);
+</script>
+
+<style>
+  .relay-star-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    pointer-events: none;
+    z-index: 1;
+    display: block;
+  }
+
+  .relay-stage {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 460px;
+    padding: 2.2rem 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .relay-singularity-space {
+    width: 136px;
+    height: 136px;
+    margin-bottom: 1.4rem;
+    pointer-events: none;
+  }
+
+  .relay-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 1.8rem;
+  }
+
+  .relay-tag {
+    font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.7rem;
+    color: var(--themeColor, #015EFB);
+    letter-spacing: 0.16em;
+    font-weight: 700;
+  }
+
+  .relay-title {
+    font-family: 'Google Sans Flex', 'Noto Sans SC', sans-serif;
+    font-size: clamp(1.38rem, 3vw, 1.65rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    margin: 0;
+  }
+
+  .relay-subtitle {
+    font-size: 0.88rem;
+    color: rgba(226, 232, 244, 0.62);
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .progress-track {
+    width: 180px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, rgba(1, 94, 251, 0.4), var(--themeColor, #015EFB), #93c5fd);
+    box-shadow: 0 0 12px rgba(1, 94, 251, 0.7);
+    border-radius: 999px;
+    animation: fillProgress 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes fillProgress {
+    0% { width: 0%; }
+    100% { width: 100%; }
+  }
+
+  .subtle-fallback {
+    font-size: 0.76rem;
+    color: rgba(226, 232, 244, 0.45);
+    text-decoration: none;
+    transition: color 0.22s ease;
+  }
+
+  .subtle-fallback:hover {
+    color: var(--themeColor, #015EFB);
+  }
+
+  :global(html.light-mode) .relay-title { color: #1d1d1f; }
+  :global(html.light-mode) .relay-subtitle { color: #6e6e73; }
+  :global(html.light-mode) .progress-track { background: rgba(0, 0, 0, 0.08); }
+  :global(html.light-mode) .subtle-fallback { color: #86868b; }
+  :global(html.light-mode) .subtle-fallback:hover { color: var(--themeColor, #015EFB); }
+</style>

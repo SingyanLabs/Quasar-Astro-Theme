@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /relay
+
+Sitemap: https://demo.singyan.top/sitemap.xml
