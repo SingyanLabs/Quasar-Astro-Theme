@@ -8,6 +8,7 @@ import Navbar from '../islands/navbar/Navbar.astro';
 import Lightbox from '../islands/lightbox/Lightbox.astro';
 import ExternalLinkGuard from '../islands/external-guard/ExternalLinkGuard.astro';
 import ContextMenu from '../islands/context-menu/ContextMenu.astro';
+import SpeedInsights from '@vercel/speed-insights/astro';
 
 interface Props {
   title?: string;
@@ -163,8 +164,6 @@ const cjkFontsHref =
     <ClientRouter />
     <script src="../core/island-scheduler.js"></script>
     <slot name="head" />
-    <script is:inline>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
-    <script defer src="/_vercel/speed-insights/script.js"></script>
   </head>
   <body>
     <a href="#main-content" class="skip-to-content">跳至主要内容</a>
@@ -179,6 +178,7 @@ const cjkFontsHref =
     <Lightbox />
     <ExternalLinkGuard />
     <ContextMenu />
+    <SpeedInsights />
   </body>
 </html>
 
