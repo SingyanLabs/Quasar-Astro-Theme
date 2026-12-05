@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RelayCard from '../islands/friends/RelayCard.astro';
+import { FRIENDS_CONFIG, SITE_CONFIG } from '../config';
+import '../islands/friends/relay.css';
+
+const { relay } = FRIENDS_CONFIG;
+const targetUrl = relay.htmlUrl || 'https://www.travellings.cn/go.html';
+---
+
+<BaseLayout 
+  noindex={true}
+  title={`Relay | ${SITE_CONFIG.title}`}
+  description={`${relay.pageTitle}\n${relay.pageSubtitle}`}
+>
+  <!-- 将配置数据安全挂载在 DOM 容器上，避免被 Vite 编译抹除 -->
+  <div 
+    class="relay-viewport" 
+    id="relay-config"
+    data-type={relay.type}
+    data-js={relay.jsUrl}
+    data-target={targetUrl}
+  >
+    <RelayCard pageTitle={relay.pageTitle} pageSubtitle={relay.pageSubtitle} targetUrl={targetUrl} />
+  </div>
+</BaseLayout>
+
+<script>
+  import { initFastRelay } from '../islands/friends/relay-engine.js';
+  document.addEventListener('DOMContentLoaded', initFastRelay);
+  document.addEventListener('astro:page-load', initFastRelay);
+</script>

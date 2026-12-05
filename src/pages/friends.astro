@@ -1,0 +1,82 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FriendCard from '../islands/friends/FriendCard.astro';
+import ExchangeCard from '../islands/friends/ExchangeCard.astro';
+import SiteInfoPanel from '../islands/friends/SiteInfoPanel.astro';
+import GentleModal from '../islands/friends/GentleModal.astro';
+import Toast from '../islands/friends/Toast.astro';
+
+import { FRIENDS_CONFIG, SITE_CONFIG } from '../config';
+import { getCollection } from 'astro:content';
+import '../islands/friends/style.css';
+
+const { title, subtitle, relay, exchange, siteInfoTag, siteInfo } = FRIENDS_CONFIG;
+const relayTargetHref = relay.type === 'js' ? '/relay' : relay.htmlUrl;
+
+let friendsList: any[] = [];
+try {
+  const friendsEntries = await getCollection('friends');
+  friendsList = friendsEntries
+    .map((entry) => entry.data)
+    .sort(() => Math.random() - 0.5);
+} catch (e) {
+  console.error('Failed to load friends collection:', e);
+}
+---
+
+<BaseLayout
+  title={`Friends | ${SITE_CONFIG.title}`}
+  description={`${subtitle}`}
+>
+  <div class="friends-viewport" id="friends-viewport">
+    <div class="friends-container">
+      <header class="friends-header">
+        <h1 class="main-title">{title}</h1>
+        <div class="subtitle-row">
+          <p class="subtitle">{subtitle}</p>
+          <a
+            href={relayTargetHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="relay-badge-btn"
+            id="relay-btn"
+          >
+            <span class="relay-pulse-dot" aria-hidden="true"></span>
+            <span class="relay-text">{relay.text}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M7 17L17 7M9 7h8v8"/>
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      <section class="friends-grid" aria-label="友链列表">
+        {friendsList.map((item) => (
+          <FriendCard
+            name={item.name}
+            url={item.url}
+            avatar={item.avatar}
+            description={item.description}
+          />
+        ))}
+      </section>
+
+      <ExchangeCard
+        tag={exchange.tag}
+        title={exchange.title}
+        description={exchange.description}
+        buttonText={exchange.buttonText}
+        link={exchange.link}
+      />
+
+      <SiteInfoPanel tag={siteInfoTag} url={siteInfo.url} avatar={siteInfo.avatar} />
+    </div>
+  </div>
+
+  <GentleModal />
+  <Toast />
+</BaseLayout>
+
+<script>
+  import '../islands/friends/engine.js';
+</script>

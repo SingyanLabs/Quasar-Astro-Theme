@@ -1,0 +1,108 @@
+---
+---
+<div id="lightbox" class="lightbox-modal" role="dialog" aria-modal="true" aria-label="媒体预览灯箱" aria-hidden="true" inert>
+  <div class="lightbox-backdrop" id="lightbox-close-area"></div>
+
+  <div class="lightbox-content">
+    <div class="lightbox-header">
+      <div class="meta-left">
+        <span id="lightbox-index" class="meta-badge"></span>
+        <span id="lightbox-date" class="meta-date"></span>
+        <span id="lightbox-location" class="meta-location" style="display: none;"></span>
+      </div>
+      <button type="button" id="lightbox-close-btn" class="lightbox-close-btn" aria-label="关闭灯箱">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="media-frame-container" id="media-frame-container">
+      <img id="lb-base-img" class="lightbox-layer opacity-hidden" alt="" draggable="false" decoding="async" />
+      <img id="lb-temp-img" class="lightbox-layer opacity-hidden" alt="" draggable="false" decoding="async" />
+      <div id="lb-loader" class="lightbox-loading-placeholder" style="display: none;"></div>
+
+      <div id="lb-error-tip" class="lightbox-error-container" style="display: none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <p>资源加载失败，请检查网络或链接</p>
+      </div>
+    </div>
+
+    <div class="lightbox-footer" id="lightbox-footer">
+      <div class="footer-meta">
+        <p id="footer-title" class="footer-title"></p>
+        <div id="lightbox-exif" class="exif-info-bar" style="display: none;">
+          <span id="exif-camera" class="exif-item"></span>
+          <span id="exif-param" class="exif-item"></span>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <div id="lb-hd-status" class="hd-status-pill" style="display: none;" aria-live="polite">
+          <svg class="hd-status-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle class="hd-ring-track" cx="12" cy="12" r="9.5" stroke-width="1.8" />
+            <circle class="hd-ring-spin" cx="12" cy="12" r="9.5" stroke-width="1.8" stroke-linecap="round" />
+            <circle class="hd-ring-done" cx="12" cy="12" r="9.5" stroke-width="1.8" stroke-linecap="round" />
+            <path class="hd-check" d="M7.5 12.4l3 3 6.2-6.6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="lb-hd-status-text" class="hd-status-text">高清加载中</span>
+        </div>
+        <a id="footer-link" href="#" target="_blank" rel="noopener noreferrer" class="footer-link">新标签页打开</a>
+      </div>
+    </div>
+
+    <button type="button" id="prev-btn" class="nav-btn prev" aria-label="上一张">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 19l-7-7 7-7"/></svg>
+    </button>
+    <button type="button" id="next-btn" class="nav-btn next" aria-label="下一张">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- 轻量事件委托桩：仅首次点击图片或触发事件时动态加载灯箱引擎与样式 -->
+<script>
+  if (!(window as any).__quasarLightboxStubBound) {
+    (window as any).__quasarLightboxStubBound = true;
+
+    const captureTarget = (e: Event) => {
+      const target = (e.target as HTMLElement)?.closest?.('.media-box, img, [data-moment-id], [data-src]');
+      if (target && !target.closest('#lightbox')) {
+        (window as any).__quasarLastLbTarget = target;
+      }
+    };
+    document.addEventListener('pointerdown', captureTarget, { capture: true, passive: true });
+    document.addEventListener('click', captureTarget, { capture: true, passive: true });
+
+    let enginePromise: Promise<typeof import('./engine.js')> | null = null;
+    const ensureStyle = () =>
+      new Promise<void>((resolve) => {
+        if (document.getElementById('quasar-lightbox-css')) return resolve();
+        const link = document.createElement('link');
+        link.id = 'quasar-lightbox-css';
+        link.rel = 'stylesheet';
+        link.href = '/styles/lightbox.css';
+        link.onload = () => resolve();
+        link.onerror = () => resolve();
+        document.head.appendChild(link);
+      });
+    const loadEngine = () => {
+      if (!enginePromise) {
+        enginePromise = Promise.all([ensureStyle(), import('./engine.js')]).then(([, mod]) => mod);
+      }
+      return enginePromise;
+    };
+
+    (window as any).openLightbox = async (images: any, index = 0, meta = {}, originEl: any = null) => {
+      const { openLightboxEngine } = await loadEngine();
+      openLightboxEngine(images, index, meta, originEl);
+    };
+
+    window.addEventListener('quasar:open-lightbox', (e: any) => {
+      if (!e.detail) return;
+      const originEl = e.detail.originEl || (e.target && e.target !== window ? e.target : null);
+      (window as any).openLightbox(e.detail.images, e.detail.index || 0, e.detail.meta || {}, originEl);
+    });
+  }
+</script>
+
+<style is:global>
+  #lightbox[aria-hidden="true"] { display: none; }
+</style>

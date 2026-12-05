@@ -1,0 +1,539 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { SITE_CONFIG } from '../config.ts';
+import ThemeSync from '../components/static/head/ThemeSync.astro';
+import ThemePerfInit from '../components/static/head/ThemePerfInit.astro';
+import LazyLoad from '../components/static/LazyLoad.astro';
+import Navbar from '../islands/navbar/Navbar.astro';
+import Lightbox from '../islands/lightbox/Lightbox.astro';
+import ExternalLinkGuard from '../islands/external-guard/ExternalLinkGuard.astro';
+import ContextMenu from '../islands/context-menu/ContextMenu.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown>;
+}
+
+const defaultDescription = `${SITE_CONFIG.bioHeader || ''} · ${SITE_CONFIG.bioTitle || ''} · ${SITE_CONFIG.bioDesc || ''}`;
+
+const {
+  title = SITE_CONFIG.title,
+  description = defaultDescription,
+  image = SITE_CONFIG.avatar?.src || '/images/Avatar.webp',
+  type = 'website',
+  publishedTime,
+  modifiedTime,
+  noindex = false,
+  jsonLd,
+} = Astro.props;
+
+const pureDescription = String(description)
+  .replace(/<[^>]+>/g, '')
+  .replace(/[\r\n\t]+/g, '· ')
+  .replace(/"/g, '&quot;')
+  .replace(/\s+/g, ' ')
+  .trim()
+  .slice(0, 160);
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://example.com';
+const normalizedPath = Astro.url.pathname === '/' ? '/' : Astro.url.pathname.replace(/\/+$/, '');
+const canonicalURL = new URL(normalizedPath, siteOrigin).toString();
+const ogImageURL = image.startsWith('http')
+  ? image
+  : new URL(image.startsWith('/') ? image : `/${image}`, siteOrigin).toString();
+
+const defaultSchema: Record<string, unknown> =
+  type === 'article'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: title,
+        description: pureDescription,
+        image: ogImageURL,
+        url: canonicalURL,
+        ...(publishedTime ? { datePublished: publishedTime } : {}),
+        ...(modifiedTime ? { dateModified: modifiedTime } : {}),
+        author: { '@type': 'Person', name: SITE_CONFIG.logo || 'Quasar', url: siteOrigin },
+        publisher: {
+          '@type': 'Organization',
+          name: SITE_CONFIG.title,
+          logo: { '@type': 'ImageObject', url: ogImageURL },
+        },
+      }
+    : {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: SITE_CONFIG.title,
+        alternateName: SITE_CONFIG.logo,
+        description: pureDescription,
+        url: siteOrigin,
+        inLanguage: 'zh-CN',
+        author: { '@type': 'Person', name: SITE_CONFIG.logo || 'Quasar' },
+      };
+
+const structuredData = JSON.stringify(jsonLd || defaultSchema);
+const latinFontsHref =
+  'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..900&family=Plus+Jakarta+Sans:wght@300;700;900&display=swap';
+const cjkFontsHref =
+  'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap';
+---
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+    <ThemeSync />
+    <ThemePerfInit />
+
+    <meta name="description" content={pureDescription} />
+    <meta name="theme-color" content="#030303" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <link rel="canonical" href={canonicalURL} />
+    <link rel="alternate" type="application/rss+xml" title={SITE_CONFIG.title} href="/rss.xml" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/pwa-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content={SITE_CONFIG.title} />
+    <title>{title}</title>
+
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content={SITE_CONFIG.title} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={pureDescription} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={ogImageURL} />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={pureDescription} />
+    <meta name="twitter:image" content={ogImageURL} />
+
+    <script type="application/ld+json" set:html={structuredData} />
+
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href={latinFontsHref}
+      media="print"
+      onload="this.media='all'"
+    />
+    <script is:inline define:vars={{ cjkFontsHref }}>
+      (() => {
+        if (window.__quasarCjkFontLoaded) return;
+        const injectCjk = () => {
+          if (window.__quasarCjkFontLoaded) return;
+          window.__quasarCjkFontLoaded = true;
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = cjkFontsHref;
+          document.head.appendChild(link);
+        };
+        const schedule = () => {
+          if ('requestIdleCallback' in window) window.requestIdleCallback(injectCjk, { timeout: 2500 });
+          else setTimeout(injectCjk, 800);
+        };
+        if (document.readyState === 'complete') schedule();
+        else window.addEventListener('load', schedule, { once: true });
+      })();
+    </script>
+    <noscript>
+      <link rel="stylesheet" href={latinFontsHref} />
+      <link rel="stylesheet" href={cjkFontsHref} />
+    </noscript>
+
+    <ClientRouter />
+    <script src="../core/island-scheduler.js"></script>
+    <slot name="head" />
+    <script is:inline>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>
+    <script defer src="/_vercel/speed-insights/script.js"></script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-to-content">跳至主要内容</a>
+
+    <Navbar />
+
+    <main id="main-content" tabindex="-1">
+      <slot />
+    </main>
+
+    <LazyLoad />
+    <Lightbox />
+    <ExternalLinkGuard />
+    <ContextMenu />
+  </body>
+</html>
+
+<style is:global>
+  :root { --themeColor: #015EFB; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  html, body {
+    background-color: #030303;
+    color: #ffffff;
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+    overflow-x: hidden;
+  }
+  body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  html.light-mode body { background-color: #f5f5f7 !important; color: #1d1d1f !important; }
+
+  .skip-to-content {
+    position: fixed;
+    top: -100px;
+    left: 16px;
+    z-index: 100000;
+    padding: 10px 18px;
+    border-radius: 10px;
+    background: var(--themeColor, #015EFB);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: top 0.2s ease;
+  }
+  .skip-to-content:focus { top: 16px; outline: 2px solid #ffffff; outline-offset: 2px; }
+  #main-content:focus { outline: none; }
+  *, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+  :focus, :focus-visible, a:focus, button:focus { outline: none !important; }
+
+  [class*="glass"], [class*="bento"], .liquid-glass-bg, .quasar-navbar, .mobile-drawer {
+    isolation: auto !important;
+  }
+  .about-cinematic-viewport { transform: none !important; will-change: auto !important; }
+
+  .unified-glass-card, .pillar-glass-block, .bento-card, .bento-mid-row-inner,
+  .mosaic-drag-card, .tech-twin-card, .social-glass-card, .wechat-reward-card,
+  .dock-blur-bg, .dock-popover-menu {
+    will-change: auto !important;
+    -webkit-backface-visibility: visible !important;
+    backface-visibility: visible !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  /* 主页双小工具毛玻璃与导航栏 .liquid-glass-bg 完全同源 */
+  .glass-widget {
+    pointer-events: auto;
+    width: 100%;
+    padding: 22px 24px;
+    background: rgba(5, 5, 7, 0.64);
+    -webkit-backdrop-filter: blur(28px) saturate(210%);
+    backdrop-filter: blur(28px) saturate(210%);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    transition: background 0.4s ease, border-color 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease, backdrop-filter 0.4s ease;
+  }
+  .glass-widget:hover {
+    border-color: rgba(255, 255, 255, 0.14);
+    transform: translateY(-2px);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
+  }
+  html.light-mode .glass-widget {
+    background: rgba(255, 255, 255, 0.78) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+    backdrop-filter: blur(24px) saturate(190%) !important;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
+  }
+  html.perf-degraded .glass-widget { background: rgba(5, 5, 7, 0.92) !important; }
+  html.perf-degraded.light-mode .glass-widget { background: rgba(255, 255, 255, 0.92) !important; }
+
+  /* 全局页面切换电影级柔焦缓动过渡（导航栏保持静止不闪烁） */
+  @keyframes quasarPageOut {
+    from {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      filter: blur(0px);
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.992);
+      filter: blur(3px);
+    }
+  }
+  @keyframes quasarPageIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.994);
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      filter: blur(0px);
+    }
+  }
+  html.is-vt-transitioning .quasar-navbar {
+    view-transition-name: quasar-navbar;
+  }
+  html.is-vt-transitioning #main-content {
+    view-transition-name: quasar-page;
+  }
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+  ::view-transition-group(quasar-navbar) {
+    z-index: 9999;
+    animation: none !important;
+  }
+  ::view-transition-old(quasar-navbar) {
+    display: none;
+  }
+  ::view-transition-new(quasar-navbar) {
+    animation: none !important;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-group(quasar-page) {
+    z-index: 1;
+  }
+  ::view-transition-old(quasar-page) {
+    animation: quasarPageOut 0.24s cubic-bezier(0.32, 0, 0.67, 0) both;
+  }
+  ::view-transition-new(quasar-page) {
+    animation: quasarPageIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes quasarPageOutLite {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(0, -4px, 0); }
+  }
+  @keyframes quasarPageInLite {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  html.perf-degraded::view-transition-old(quasar-page) {
+    animation: quasarPageOutLite 0.18s cubic-bezier(0.32, 0, 0.67, 0) both !important;
+  }
+  html.perf-degraded::view-transition-new(quasar-page) {
+    animation: quasarPageInLite 0.24s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+  }
+
+  .quasar-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+  }
+  html.light-mode .quasar-skeleton { background: rgba(0, 0, 0, 0.06); }
+  .quasar-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+    animation: quasar-shimmer 1.4s infinite;
+  }
+  @keyframes quasar-shimmer { 100% { transform: translateX(100%); } }
+
+  .note-item { contain: layout paint; content-visibility: auto; contain-intrinsic-size: 0 80px; }
+
+  @supports (-moz-appearance: none) {
+    html { -moz-osx-font-smoothing: grayscale; }
+    .liquid-glass-bg, .glass-widget { will-change: transform; transform: translateZ(0); }
+    .note-item { will-change: auto !important; }
+  }
+
+  /* 全站统一超细悬浮胶囊滚动条（兼容 Chromium / Safari / Firefox） */
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+  html.light-mode {
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    transition: background-color 0.25s ease;
+  }
+  html.is-scrolling ::-webkit-scrollbar-thumb,
+  body.is-scrolling ::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.36);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--themeColor, #015EFB);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background-color: rgba(255, 255, 255, 0.85);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  html.light-mode ::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.16);
+  }
+  html.light-mode.is-scrolling ::-webkit-scrollbar-thumb,
+  html.light-mode body.is-scrolling ::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 0, 0, 0.34);
+  }
+  html.light-mode ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--themeColor, #015EFB);
+  }
+
+
+  /* 移动端渲染减负（保持视觉与动画一致，大幅降低移动端毛玻璃与全屏滤镜开销） */
+  @media (max-width: 768px) {
+    .unified-glass-card, .pillar-glass-block, .bento-card, .bento-mid-row-inner,
+    .mosaic-drag-card, .tech-twin-card, .social-glass-card, .wechat-reward-card,
+    .dock-blur-bg, .dock-popover-menu {
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
+      backdrop-filter: blur(12px) saturate(150%);
+    }
+    ::view-transition-old(quasar-page),
+    ::view-transition-new(quasar-page) {
+      filter: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quasar-skeleton::after { animation: none; }
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    if (window.__quasarScrollBound) return;
+    window.__quasarScrollBound = true;
+    let scrollTimer = null;
+    let isTicking = false;
+
+    const handleScrollState = () => {
+      if (!isTicking) {
+        isTicking = true;
+        requestAnimationFrame(() => {
+          if (!document.documentElement.classList.contains('is-scrolling')) {
+            document.documentElement.classList.add('is-scrolling');
+            if (document.body) document.body.classList.add('is-scrolling');
+          }
+          isTicking = false;
+        });
+      }
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('is-scrolling');
+          if (document.body) document.body.classList.remove('is-scrolling');
+        });
+      }, 150);
+    };
+
+    window.addEventListener('scroll', handleScrollState, { passive: true });
+    let vtResetTimer = null;
+    document.addEventListener('astro:before-preparation', () => {
+      clearTimeout(vtResetTimer);
+      document.documentElement.classList.add('is-vt-transitioning');
+    });
+    document.addEventListener('astro:before-swap', (ev) => {
+      clearTimeout(scrollTimer);
+      document.documentElement.classList.remove('is-scrolling');
+      document.documentElement.classList.add('is-vt-transitioning');
+      if (ev && ev.newDocument) {
+        ev.newDocument.documentElement.classList.add('is-vt-transitioning');
+      }
+      clearTimeout(vtResetTimer);
+      vtResetTimer = setTimeout(() => {
+        document.documentElement.classList.remove('is-vt-transitioning');
+      }, 480);
+    });
+    document.addEventListener('astro:page-load', () => {
+      clearTimeout(vtResetTimer);
+      vtResetTimer = setTimeout(() => {
+        document.documentElement.classList.remove('is-vt-transitioning');
+      }, 460);
+    });
+  })();
+</script>
+
+<script is:inline>
+  (() => {
+    if (window.__QUASAR_PWA_BOUND__) return;
+    window.__QUASAR_PWA_BOUND__ = true;
+
+    const showNetToast = (msg) => {
+      let el = document.getElementById('quasar-net-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'quasar-net-toast';
+        el.setAttribute('role', 'status');
+        el.style.cssText = [
+          'position:fixed',
+          'left:50%',
+          'bottom:24px',
+          'transform:translate(-50%, 16px)',
+          'z-index:100001',
+          'padding:9px 18px',
+          'border-radius:999px',
+          'font-size:0.82rem',
+          'font-weight:600',
+          'letter-spacing:0.01em',
+          'backdrop-filter:blur(20px) saturate(180%)',
+          '-webkit-backdrop-filter:blur(20px) saturate(180%)',
+          'opacity:0',
+          'pointer-events:none',
+          'transition:opacity 0.28s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
+        ].join(';');
+        document.body.appendChild(el);
+      }
+      const light = document.documentElement.classList.contains('light-mode');
+      el.style.background = light ? 'rgba(255,255,255,0.88)' : 'rgba(10,12,18,0.86)';
+      el.style.color = light ? '#1d1d1f' : '#f5f5f7';
+      el.style.border = light ? '1px solid rgba(0,0,0,0.08)' : '1px solid rgba(255,255,255,0.12)';
+      el.style.boxShadow = light ? '0 8px 24px rgba(0,0,0,0.08)' : '0 10px 28px rgba(0,0,0,0.45)';
+      el.textContent = msg;
+      requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translate(-50%, 0)';
+      });
+      clearTimeout(window.__QUASAR_NET_TOAST_TIMER__);
+      window.__QUASAR_NET_TOAST_TIMER__ = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translate(-50%, 12px)';
+      }, 2800);
+    };
+
+    window.addEventListener('offline', () => showNetToast('已进入离线模式，已访问页面仍可阅读'));
+    window.addEventListener('online', () => showNetToast('网络已恢复连接'));
+
+    if ('serviceWorker' in navigator) {
+      const registerSW = () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      };
+      if (document.readyState === 'complete') registerSW();
+      else window.addEventListener('load', registerSW, { once: true });
+    }
+  })();
+</script>

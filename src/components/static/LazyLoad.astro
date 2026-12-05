@@ -1,0 +1,78 @@
+---
+---
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+
+  let imgObserver: IntersectionObserver | null = null;
+
+  const triggerImageLoad = (img: HTMLImageElement) => {
+    if (!img || !img.dataset.src) return;
+    if (!img.hasAttribute('decoding')) img.decoding = 'async';
+    img.src = img.dataset.src;
+    img.removeAttribute('data-src');
+
+    if (img.complete) {
+      img.classList.add('loaded');
+    } else {
+      img.addEventListener('load', () => img.classList.add('loaded'), { once: true });
+      img.addEventListener('error', () => img.classList.add('loaded'), { once: true });
+    }
+  };
+
+  const initLazyLoad = () => {
+    if (imgObserver) {
+      imgObserver.disconnect();
+      imgObserver = null;
+    }
+
+    const lazyImages = document.querySelectorAll<HTMLImageElement>('img[data-src]');
+    if (!lazyImages.length) return;
+
+    if (!('IntersectionObserver' in window)) {
+      lazyImages.forEach(triggerImageLoad);
+      return;
+    }
+
+    imgObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            triggerImageLoad(entry.target as HTMLImageElement);
+            imgObserver?.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: '300px 0px 300px 0px', threshold: 0.01 }
+    );
+
+    lazyImages.forEach((img) => {
+      if (!img.hasAttribute('loading')) img.loading = 'lazy';
+      if (!img.hasAttribute('decoding')) img.decoding = 'async';
+      imgObserver?.observe(img);
+    });
+  };
+
+  (window as any).initLazyLoad = initLazyLoad;
+  (window as any).triggerImageLoad = triggerImageLoad;
+
+  registerIsland('global-lazyload', {
+    strategy: 'immediate',
+    mount() {
+      initLazyLoad();
+      return () => {
+        if (imgObserver) {
+          imgObserver.disconnect();
+          imgObserver = null;
+        }
+      };
+    },
+  });
+</script>
+
+<style is:global>
+  img[data-src] {
+    opacity: 0;
+    transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  img.loaded { opacity: 1; }
+</style>

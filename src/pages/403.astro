@@ -1,0 +1,251 @@
+---
+export const prerender = true;
+import { SITE_CONFIG } from '../config';
+
+const pageTitle = `403 Forbidden | ${SITE_CONFIG.title}`;
+const forbiddenMsg = SITE_CONFIG.forbiddenMessage || '访问被拒绝，此区域受到严密安全保护。';
+---
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>{pageTitle}</title>
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('theme');
+        var isLight = t === 'light' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        if (isLight) document.documentElement.classList.add('light-mode');
+      } catch (e) {}
+    </script>
+    <style is:inline>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #030303;
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      /* 保留原 403 屏蔽规则：防任何导航、音乐与跳转控件激活 */
+      .quasar-navbar .nav-music-info,
+      .quasar-navbar .nav-lyric-btn,
+      .quasar-navbar .nav-play-btn,
+      .quasar-navbar .nav-volume-wrapper,
+      .mobile-drawer .drawer-lyric-box { display: none !important; }
+      .quasar-navbar .nav-center,
+      .quasar-navbar .article-reading-info,
+      .quasar-navbar .album-reading-info,
+      .quasar-navbar .search-trigger,
+      .quasar-navbar .back-to-top-btn,
+      .quasar-navbar #nav-logo,
+      .mobile-drawer .drawer-nav-list .drawer-nav-item,
+      .mobile-drawer .drawer-divider,
+      .mobile-drawer .drawer-alert-box {
+        pointer-events: none !important;
+        cursor: not-allowed !important;
+      }
+
+      @keyframes riseIn {
+        from { opacity: 0; transform: translate3d(0, 14px, 0); }
+        to { opacity: 1; transform: translate3d(0, 0, 0); }
+      }
+      @keyframes orbitSweep {
+        to { transform: rotate(360deg); }
+      }
+      @keyframes lineBreath {
+        0%, 100% { opacity: 0.35; transform: scaleX(0.75); }
+        50% { opacity: 0.95; transform: scaleX(1.12); }
+      }
+
+      .stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem 1.5rem;
+        background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(239, 68, 68, 0.09) 0%, #030303 74%);
+      }
+
+      .container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 1.4rem;
+        max-width: 36rem;
+        width: 100%;
+        animation: riseIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        color: rgba(226, 232, 244, 0.56);
+      }
+
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ef4444;
+        box-shadow: 0 0 10px rgba(239, 68, 68, 0.8);
+      }
+
+      .code-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(0.8rem, 2.4vw, 1.8rem);
+      }
+
+      .digit {
+        font-size: clamp(5rem, 14vw, 9.6rem);
+        font-weight: 700;
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+        color: #ffffff;
+      }
+
+      /* 零外部资源的纯 CSS 轨道封锁核心（呼应 Relay 极简美学） */
+      .lock-orb {
+        position: relative;
+        width: clamp(5rem, 12.5vw, 8.8rem);
+        height: clamp(5rem, 12.5vw, 8.8rem);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: radial-gradient(circle, rgba(239, 68, 68, 0.22) 0%, rgba(239, 68, 68, 0.05) 45%, transparent 72%);
+      }
+
+      .lock-ring {
+        position: absolute;
+        inset: 8%;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .lock-sweep {
+        position: absolute;
+        inset: 8%;
+        border-radius: 50%;
+        border: 1.5px solid transparent;
+        border-top-color: rgba(239, 68, 68, 0.85);
+        animation: orbitSweep 4.8s linear infinite;
+      }
+
+      .lock-core {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #ffffff 0%, rgba(252, 165, 165, 0.9) 35%, rgba(239, 68, 68, 0.35) 70%, transparent 100%);
+        box-shadow: 0 0 24px rgba(239, 68, 68, 0.75);
+      }
+
+      .divider {
+        width: 148px;
+        height: 1.5px;
+        background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.75), transparent);
+        animation: lineBreath 2.6s ease-in-out infinite;
+      }
+
+      .msg {
+        font-size: clamp(0.92rem, 2vw, 1.04rem);
+        color: rgba(226, 232, 244, 0.64);
+        line-height: 1.68;
+        max-width: 400px;
+      }
+
+      .blocked-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+        padding: 7px 16px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: #f87171;
+        background: rgba(239, 68, 68, 0.08);
+        border: 1px solid rgba(239, 68, 68, 0.22);
+        cursor: not-allowed;
+      }
+
+      /* 浅色模式 */
+      html.light-mode, html.light-mode body { background: #f5f5f7; color: #1d1d1f; }
+      html.light-mode .stage {
+        background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(239, 68, 68, 0.055) 0%, #f5f5f7 74%);
+      }
+      html.light-mode .eyebrow { color: rgba(29, 29, 31, 0.5); }
+      html.light-mode .digit { color: #1d1d1f; }
+      html.light-mode .lock-ring { border-color: rgba(0, 0, 0, 0.1); }
+      html.light-mode .lock-core {
+        background: radial-gradient(circle, #ef4444 0%, rgba(239, 68, 68, 0.55) 45%, transparent 100%);
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.4);
+      }
+      html.light-mode .msg { color: #6e6e73; }
+      html.light-mode .blocked-badge {
+        color: #dc2626;
+        background: rgba(239, 68, 68, 0.06);
+        border-color: rgba(239, 68, 68, 0.2);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .container, .lock-sweep, .divider { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage" role="main" aria-label="403 访问被拒绝">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="dot" aria-hidden="true"></span>
+          <span>403 · ACCESS DENIED</span>
+        </div>
+
+        <div class="code-row" aria-hidden="true">
+          <span class="digit">4</span>
+          <div class="lock-orb">
+            <div class="lock-ring"></div>
+            <div class="lock-sweep"></div>
+            <div class="lock-core"></div>
+          </div>
+          <span class="digit">3</span>
+        </div>
+
+        <div class="divider" aria-hidden="true"></div>
+
+        <p class="msg">{forbiddenMsg}</p>
+
+        <div class="blocked-badge" aria-live="polite">⛔ 访问受限 · 阻止访问</div>
+      </div>
+    </main>
+
+    <script is:inline>
+      // 彻底屏蔽右键菜单与快捷跳转
+      document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
+      document.addEventListener('keydown', function (e) {
+        if ((e.altKey && (e.key === 'ArrowLeft' || e.key === 'Home')) || e.key === 'F12') {
+          e.preventDefault();
+        }
+      }, true);
+    </script>
+  </body>
+</html>

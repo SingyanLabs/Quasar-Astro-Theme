@@ -1,0 +1,137 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Intro from '../islands/intro/Intro.astro';
+import Earth from '../islands/earth/Earth.astro';
+import WeatherWidget from '../islands/widgets/WeatherWidget.astro';
+import QuoteWidget from '../islands/widgets/QuoteWidget.astro';
+import StudioWidget from '../islands/widgets/StudioWidget.astro';
+import BioFooter from '../islands/widgets/BioFooter.astro';
+import { SITE_CONFIG } from '../config.ts';
+import '../styles/home.css';
+---
+<BaseLayout>
+  <link slot="head" rel="dns-prefetch" href="https://unpkg.com" />
+
+  <Intro />
+
+  <div class="main-viewport">
+    <div class="earth-responsive-wrapper" transition:persist="earth-canvas">
+      <Earth />
+    </div>
+
+    <div class="hero-container">
+      <div class="title-group">
+        <h1 class="main-title anim-title-item">{SITE_CONFIG.logo}</h1>
+        <p class="subtitle anim-title-item">{SITE_CONFIG.subtitle}</p>
+      </div>
+
+      <aside class="right-panel-group" id="home-right-panel" aria-label="快捷信息挂件">
+        <WeatherWidget />
+        <QuoteWidget />
+        <StudioWidget />
+      </aside>
+    </div>
+
+    <BioFooter />
+
+    <button
+      type="button"
+      id="mobile-widget-toggle"
+      class="mobile-widget-toggle"
+      title="切换挂件卡片"
+      aria-label="展开或收起快捷挂件面板"
+      aria-expanded="false"
+      aria-controls="home-right-panel"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+      </svg>
+    </button>
+  </div>
+</BaseLayout>
+
+<script>
+  import { registerIsland } from '../core/island-scheduler.js';
+
+  registerIsland('home-hero', {
+    selector: '.main-viewport',
+    strategy: 'immediate',
+    async mount({ signal, loadGsap }) {
+      const mobileToggle = document.getElementById('mobile-widget-toggle');
+      const rightPanel = document.getElementById('home-right-panel');
+      const titleGroup = document.querySelector('.title-group');
+
+      mobileToggle?.addEventListener('click', () => {
+        const isOpen = mobileToggle.classList.toggle('is-active');
+        rightPanel?.classList.toggle('is-open', isOpen);
+        titleGroup?.classList.toggle('is-hidden', isOpen);
+        mobileToggle.setAttribute('aria-expanded', String(isOpen));
+      }, { signal });
+
+      const titleItems = document.querySelectorAll('.anim-title-item');
+      if (!titleItems.length) return;
+
+      const taglineItem = document.querySelector('.anim-tagline-item');
+      const weatherCard = document.querySelector('.weather-card');
+      const quoteCard = document.querySelector('.quote-card');
+      const studioCard = document.querySelector('.studio-card');
+      const bioTitleEl = document.getElementById('bio-title-el');
+      const bioDescEl = document.getElementById('bio-desc-el');
+
+      const splitTextToChars = (el: HTMLElement | null) => {
+        if (!el) return [];
+        const rawText = el.textContent?.trim() || '';
+        const frag = document.createDocumentFragment();
+        const spans = Array.from(rawText).map((char) => {
+          const span = document.createElement('span');
+          span.className = 'char-span';
+          span.textContent = char;
+          frag.appendChild(span);
+          return span;
+        });
+        el.replaceChildren(frag);
+        return spans;
+      };
+
+      const isDegraded = document.documentElement.classList.contains('perf-degraded');
+      const titleChars = isDegraded ? [] : splitTextToChars(bioTitleEl);
+      const descChars = isDegraded ? [] : splitTextToChars(bioDescEl);
+
+      const { gsap } = await loadGsap(false);
+      if (!gsap || signal.aborted) return;
+
+      const targets = isDegraded
+        ? [titleItems, taglineItem, bioTitleEl, bioDescEl, weatherCard, quoteCard, studioCard]
+        : [titleItems, taglineItem, titleChars, descChars, weatherCard, quoteCard, studioCard];
+
+      const runCinematicEntrance = () => {
+        if (signal.aborted) return;
+        gsap.killTweensOf(targets);
+        const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+        if (isDegraded) {
+          tl.fromTo(titleItems, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.55, stagger: 0.08, clearProps: 'transform' })
+            .fromTo([taglineItem, bioTitleEl, bioDescEl], { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, clearProps: 'transform' }, '-=0.35')
+            .fromTo([weatherCard, quoteCard, studioCard], { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.48, stagger: 0.07, clearProps: 'transform' }, '-=0.3');
+          return;
+        }
+        tl.fromTo(titleItems, { opacity: 0, y: 50, filter: 'blur(10px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 1.2, stagger: 0.16, clearProps: 'transform,filter' })
+          .fromTo(taglineItem, { opacity: 0, y: 25, filter: 'blur(4px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, clearProps: 'transform,filter' }, '-=0.8')
+          .fromTo(titleChars, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.42, stagger: 0.036, ease: 'power2.out', clearProps: 'transform' }, '-=0.5')
+          .fromTo(descChars, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.32, stagger: 0.015, ease: 'power1.out', clearProps: 'transform' }, '-=0.2')
+          .fromTo(weatherCard, { opacity: 0, y: 35, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, clearProps: 'transform,filter' }, '-=0.4')
+          .fromTo(quoteCard, { opacity: 0, y: 35, filter: 'blur(8px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, clearProps: 'transform,filter' }, '-=0.5')
+          .fromTo(studioCard, { opacity: 0, y: 30, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.8, clearProps: 'transform,filter' }, '-=0.5');
+      };
+
+      if ((window as any)._introHasPlayed) {
+        runCinematicEntrance();
+      } else {
+        gsap.set(targets, { opacity: 0 });
+        window.addEventListener('intro-complete', runCinematicEntrance, { once: true, signal });
+      }
+    },
+  });
+</script>

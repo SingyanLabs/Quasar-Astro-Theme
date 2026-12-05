@@ -1,0 +1,258 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Earth from '../islands/earth/Earth.astro';
+import { SITE_CONFIG } from '../config';
+---
+
+<BaseLayout
+  noindex={true}
+  title={`404 Not Found | ${SITE_CONFIG.title}`}
+  description={`${SITE_CONFIG.notFoundMessage}`}
+>
+  <div id="transition-overlay" class="transition-overlay" aria-hidden="true"></div>
+
+  <section class="err-stage" aria-label="404 页面未找到">
+    <div class="err-container">
+      <div class="err-eyebrow">
+        <span class="err-dot" aria-hidden="true"></span>
+        <span>404 · LOST IN ORBIT</span>
+      </div>
+
+      <div class="err-code-row">
+        <span class="err-digit">4</span>
+        <div class="err-earth-orb">
+          <div class="err-orbit-ring" aria-hidden="true"></div>
+          <Earth id="earth-404" mini={true} />
+        </div>
+        <span class="err-digit">4</span>
+      </div>
+
+      <div class="err-divider" aria-hidden="true"></div>
+
+      <p class="err-message">{SITE_CONFIG.notFoundMessage}</p>
+
+      <div class="err-actions">
+        <button type="button" class="err-back-btn" id="err-back-btn">返回上一页</button>
+        <a href="/" class="home-icon-btn" id="home-link" title="返回主页" aria-label="返回主页">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  const init404Page = () => {
+    const homeBtn = document.getElementById('home-link');
+    const backBtn = document.getElementById('err-back-btn');
+    const overlay = document.getElementById('transition-overlay');
+    if (!homeBtn || homeBtn.dataset.bound === 'true') return;
+    homeBtn.dataset.bound = 'true';
+
+    backBtn?.addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = '/';
+    });
+
+    if (overlay) {
+      const updateOrigin = () => {
+        const r = homeBtn.getBoundingClientRect();
+        overlay.style.setProperty('--x', `${r.left + r.width / 2}px`);
+        overlay.style.setProperty('--y', `${r.top + r.height / 2}px`);
+      };
+      updateOrigin();
+      window.addEventListener('resize', updateOrigin, { passive: true });
+
+      homeBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const href = homeBtn.getAttribute('href') || '/';
+        updateOrigin();
+        overlay.classList.add('active');
+        setTimeout(() => { window.location.href = href; }, 760);
+      });
+    }
+  };
+
+  document.addEventListener('DOMContentLoaded', init404Page);
+  document.addEventListener('astro:page-load', init404Page);
+</script>
+
+<style>
+  @keyframes errRise {
+    from { opacity: 0; transform: translate3d(0, 16px, 0); filter: blur(6px); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  }
+
+  .transition-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: #030303;
+    z-index: 99999;
+    clip-path: circle(0px at var(--x, 50%) var(--y, 50%));
+    pointer-events: none;
+    transition: clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: clip-path;
+  }
+  .transition-overlay.active {
+    clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+    pointer-events: auto;
+  }
+
+  .err-stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(1, 94, 251, 0.09) 0%, #030303 74%);
+    transition: background 0.35s ease;
+  }
+
+  .err-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.45rem;
+    padding: 2rem 1.5rem;
+    max-width: 44rem;
+    width: 100%;
+    animation: errRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .err-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    color: rgba(226, 232, 244, 0.56);
+  }
+
+  .err-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--themeColor, #015EFB);
+    box-shadow: 0 0 10px rgba(1, 94, 251, 0.8);
+  }
+
+  .err-code-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.8rem, 2.4vw, 1.8rem);
+    user-select: none;
+  }
+
+  .err-digit {
+    font-family: 'Google Sans Flex', 'Plus Jakarta Sans', sans-serif;
+    font-size: clamp(5.2rem, 14vw, 10.2rem);
+    font-weight: 700;
+    font-variation-settings: 'wght' 700, 'opsz' 144;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    color: #ffffff;
+  }
+
+  .err-earth-orb {
+    position: relative;
+    width: clamp(5.2rem, 13vw, 9.6rem);
+    height: clamp(5.2rem, 13vw, 9.6rem);
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 0 42px rgba(1, 94, 251, 0.22);
+  }
+
+  .err-orbit-ring {
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .err-divider {
+    width: 140px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.65), transparent);
+  }
+
+  .err-message {
+    font-size: clamp(0.92rem, 2vw, 1.06rem);
+    color: rgba(226, 232, 244, 0.62);
+    line-height: 1.65;
+    max-width: 420px;
+    margin: 0;
+  }
+
+  .err-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 4px;
+  }
+
+  .err-back-btn {
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(226, 232, 244, 0.8);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.22s ease;
+  }
+
+  .err-back-btn:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .home-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--themeColor, #015EFB);
+    color: #ffffff;
+    text-decoration: none;
+    box-shadow: 0 6px 22px rgba(1, 94, 251, 0.4);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+  }
+
+  .home-icon-btn:hover {
+    transform: scale(1.1) translateY(-2px);
+    box-shadow: 0 10px 28px rgba(1, 94, 251, 0.58);
+  }
+
+  :global(html.light-mode) .transition-overlay { background-color: #f5f5f7; }
+  :global(html.light-mode) .err-stage {
+    background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(1, 94, 251, 0.055) 0%, #f5f5f7 74%) !important;
+  }
+  :global(html.light-mode) .err-eyebrow { color: rgba(29, 29, 31, 0.5); }
+  :global(html.light-mode) .err-digit { color: #1d1d1f; }
+  :global(html.light-mode) .err-orbit-ring { border-color: rgba(0, 0, 0, 0.08); }
+  :global(html.light-mode) .err-earth-orb { box-shadow: 0 0 32px rgba(1, 94, 251, 0.14); }
+  :global(html.light-mode) .err-message { color: #6e6e73; }
+  :global(html.light-mode) .err-back-btn {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.09);
+    color: #1d1d1f;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  }
+  :global(html.light-mode) .err-back-btn:hover { border-color: rgba(0, 0, 0, 0.2); }
+</style>

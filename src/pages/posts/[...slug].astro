@@ -1,0 +1,81 @@
+---
+export const prerender = true;
+
+import { getCollection, render } from 'astro:content';
+import { SITE_CONFIG } from '../../config.ts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostSidebar from '../../islands/posts/PostSidebar.astro';
+import '../../islands/posts/detail.css';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post, allPosts: posts },
+  }));
+}
+
+const { post, allPosts } = Astro.props;
+const { Content, headings } = await render(post);
+const data = post.data || {};
+const pubDateObj = data.pubDate ? new Date(data.pubDate) : new Date('2026-01-01');
+const pubDate = isNaN(pubDateObj.getTime()) ? '2026-01-01' : pubDateObj.toISOString().split('T')[0];
+const publishedIso = isNaN(pubDateObj.getTime()) ? undefined : pubDateObj.toISOString();
+
+const recentPosts = allPosts.filter((p) => p.id !== post.id).slice(0, 5);
+
+const hexToRgb = (hex: string) => {
+  const num = parseInt((hex || '#015EFB').replace('#', ''), 16);
+  return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
+};
+const themeColor = SITE_CONFIG.themeColor || '#015EFB';
+const themeColorRgb = hexToRgb(themeColor);
+
+const postDescription = data.description || data.subtitle || `${data.title} · ${SITE_CONFIG.subtitle}`;
+---
+<BaseLayout
+  type="article"
+  title={`${data.title} | ${SITE_CONFIG.title}`}
+  description={postDescription}
+  image={data.cover || undefined}
+  publishedTime={publishedIso}
+>
+  <link slot="head" rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    slot="head"
+    rel="preload"
+    as="style"
+    href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css"
+    crossorigin="anonymous"
+    onload="this.onload=null;this.rel='stylesheet'"
+  />
+  <noscript slot="head">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css" crossorigin="anonymous" />
+  </noscript>
+  <div class="post-detail-viewport" style={`--themeColor: ${themeColor}; --themeColorRgb: ${themeColorRgb};`}>
+    <div class="post-detail-container">
+      <PostSidebar data={data} pubDate={pubDate} headings={headings} recentPosts={recentPosts} />
+
+      <article class="main-article-content" transition:name={`card-bg-${post.id}`}>
+        {data.cover && (
+          <div class="article-cover">
+            <img src={data.cover} alt={data.title} transition:name={`card-cover-${post.id}`} />
+          </div>
+        )}
+
+        <header class="article-header">
+          <h1 class="article-title" transition:name={`card-title-${post.id}`}>{data.title}</h1>
+          {data.subtitle && <p class="article-subtitle">{data.subtitle}</p>}
+        </header>
+
+        <div class="markdown-body">
+          <Content />
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <script>
+    import '../../islands/posts/detail-engine.js';
+  </script>
+</BaseLayout>

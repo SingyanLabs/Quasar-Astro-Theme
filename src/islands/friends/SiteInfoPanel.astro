@@ -1,0 +1,200 @@
+---
+import { SITE_CONFIG } from '../../config';
+
+interface Props {
+  tag?: string;
+  url?: string;
+  avatar?: string;
+}
+
+const { tag = '// 本站信息', url = 'https://example.com', avatar = '/images/Avatar.webp' } = Astro.props;
+const copyAllPayload = JSON.stringify(
+  { name: SITE_CONFIG.title, url, description: SITE_CONFIG.subtitle, avatar },
+  null,
+  2
+);
+---
+
+<section class="site-info-panel" id="site-info-panel" aria-label="本站友链信息">
+  <div class="panel-header">
+    <span class="panel-tag">{tag}</span>
+    <button
+      type="button"
+      class="copy-all-btn info-item"
+      data-copy-val={copyAllPayload}
+      aria-label="一键复制完整 JSON 友链信息"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="9" y="9" width="13" height="13" rx="2"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </svg>
+      <span>复制 JSON</span>
+    </button>
+  </div>
+
+  <div class="info-grid">
+    <button type="button" class="info-tile info-item" data-copy-val={SITE_CONFIG.title}>
+      <span class="info-label">NAME</span>
+      <span class="info-value">{SITE_CONFIG.title}</span>
+      <span class="copy-tip">复制</span>
+    </button>
+    <button type="button" class="info-tile info-item" data-copy-val={url}>
+      <span class="info-label">URL</span>
+      <span class="info-value">{url}</span>
+      <span class="copy-tip">复制</span>
+    </button>
+    <button type="button" class="info-tile info-item" data-copy-val={SITE_CONFIG.subtitle}>
+      <span class="info-label">DESCRIPTION</span>
+      <span class="info-value">{SITE_CONFIG.subtitle}</span>
+      <span class="copy-tip">复制</span>
+    </button>
+    <button type="button" class="info-tile info-item" data-copy-val={avatar}>
+      <span class="info-label">AVATAR</span>
+      <span class="info-value">{avatar}</span>
+      <span class="copy-tip">复制</span>
+    </button>
+  </div>
+</section>
+
+<style>
+  .site-info-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 28px 32px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.026);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .panel-tag {
+    font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .copy-all-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.22s ease;
+  }
+
+  .copy-all-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .copy-all-btn:hover {
+    background: var(--themeColor, #015EFB);
+    border-color: var(--themeColor, #015EFB);
+    color: #ffffff;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .info-tile {
+    position: relative;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 15px 18px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+    transition: background-color 0.22s ease, border-color 0.22s ease;
+  }
+
+  .info-tile:hover {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(1, 94, 251, 0.3);
+  }
+
+  .info-label {
+    font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: rgba(255, 255, 255, 0.36);
+  }
+
+  .info-value {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.86rem;
+    color: #e5e5ea;
+    word-break: break-all;
+    line-height: 1.5;
+  }
+
+  .copy-tip {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--themeColor, #015EFB);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  .info-tile:hover .copy-tip {
+    opacity: 1;
+  }
+
+  @media (max-width: 720px) {
+    .site-info-panel { padding: 22px; }
+    .info-grid { grid-template-columns: 1fr; }
+  }
+
+  :global(html.light-mode) .site-info-panel {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.07);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.035);
+  }
+  :global(html.light-mode) .panel-tag { color: rgba(0, 0, 0, 0.45); }
+  :global(html.light-mode) .copy-all-btn {
+    background: rgba(0, 0, 0, 0.035);
+    border-color: rgba(0, 0, 0, 0.08);
+    color: #3a3a3c;
+  }
+  :global(html.light-mode) .copy-all-btn:hover {
+    background: var(--themeColor, #015EFB);
+    border-color: var(--themeColor, #015EFB);
+    color: #ffffff;
+  }
+  :global(html.light-mode) .info-tile {
+    background: rgba(0, 0, 0, 0.022);
+    border-color: rgba(0, 0, 0, 0.055);
+  }
+  :global(html.light-mode) .info-tile:hover {
+    background: rgba(0, 0, 0, 0.038);
+    border-color: rgba(1, 94, 251, 0.26);
+  }
+  :global(html.light-mode) .info-label { color: rgba(0, 0, 0, 0.4); }
+  :global(html.light-mode) .info-value { color: #1d1d1f; }
+</style>

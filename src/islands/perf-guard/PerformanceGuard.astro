@@ -1,0 +1,119 @@
+---
+import { NAVBAR_CONFIG } from '../../config';
+---
+<div id="perf-store" data-warning={NAVBAR_CONFIG.perfWarning} hidden aria-hidden="true"></div>
+
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+
+  const getSavedPerf = () => {
+    try {
+      return localStorage.getItem('quasar-perf') || sessionStorage.getItem('quasar-perf');
+    } catch {
+      return null;
+    }
+  };
+
+  const setSavedPerf = (status: 'high' | 'degraded') => {
+    try {
+      localStorage.setItem('quasar-perf', status);
+      sessionStorage.setItem('quasar-perf', status);
+    } catch {}
+  };
+
+  const syncPerfState = () => {
+    const perfState = getSavedPerf();
+    if (perfState !== 'degraded' && perfState !== 'high') return;
+    const isDegraded = perfState === 'degraded';
+    const nav = document.getElementById('quasar-navbar-element');
+    document.documentElement.classList.toggle('perf-degraded', isDegraded);
+    if (nav) nav.classList.toggle('perf-degraded', isDegraded);
+  };
+
+  if (!(window as any).__perfGuardForceBound) {
+    (window as any).__perfGuardForceBound = true;
+    document.addEventListener('astro:after-swap', syncPerfState);
+
+    window.addEventListener('quasar-perf-force', () => {
+      setSavedPerf('high');
+      document.documentElement.classList.remove('perf-degraded');
+      const nav = document.getElementById('quasar-navbar-element');
+      if (nav) nav.classList.remove('perf-degraded');
+      window.dispatchEvent(new CustomEvent('quasar-perf-status', { detail: { status: 'high' } }));
+    });
+  }
+
+  registerIsland('performance-guard', {
+    selector: '#perf-store',
+    strategy: 'idle',
+    idleTimeout: 3000,
+    mount({ root, signal }) {
+      syncPerfState();
+      const warningText = (root as HTMLElement)?.dataset.warning || '';
+      const currentPerf = getSavedPerf();
+
+      if (currentPerf === 'degraded') {
+        window.dispatchEvent(new CustomEvent('earth-quality-engine', { detail: { mode: 'low' } }));
+        return;
+      }
+      if (currentPerf === 'high') {
+        window.dispatchEvent(new CustomEvent('earth-quality-engine', { detail: { mode: 'high' } }));
+        return;
+      }
+
+      let frameCount = 0;
+      let lastTime = performance.now();
+      let lowFpsCount = 0;
+      let rafId: number | null = null;
+      let isMonitoring = true;
+
+      const triggerDegrade = () => {
+        isMonitoring = false;
+        setSavedPerf('degraded');
+        document.documentElement.classList.add('perf-degraded');
+        const nav = document.getElementById('quasar-navbar-element');
+        if (nav) nav.classList.add('perf-degraded');
+        window.dispatchEvent(
+          new CustomEvent('quasar-perf-status', {
+            detail: { status: 'degraded', text: warningText },
+          })
+        );
+      };
+
+      const loop = (time: number) => {
+        if (!isMonitoring || signal.aborted) return;
+        if (document.hidden) {
+          lastTime = time;
+          frameCount = 0;
+          rafId = requestAnimationFrame(loop);
+          return;
+        }
+
+        frameCount++;
+        if (time >= lastTime + 1000) {
+          const fps = (frameCount * 1000) / (time - lastTime);
+          frameCount = 0;
+          lastTime = time;
+          lowFpsCount = fps < 42 ? lowFpsCount + 1 : Math.max(0, lowFpsCount - 1);
+          if (lowFpsCount >= 3) {
+            triggerDegrade();
+            return;
+          }
+        }
+        rafId = requestAnimationFrame(loop);
+      };
+
+      const startTimer = window.setTimeout(() => {
+        if (!isMonitoring || signal.aborted) return;
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(loop);
+      }, 3500);
+
+      return () => {
+        isMonitoring = false;
+        window.clearTimeout(startTimer);
+        if (rafId !== null) cancelAnimationFrame(rafId);
+      };
+    },
+  });
+</script>

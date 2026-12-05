@@ -1,0 +1,136 @@
+---
+export const prerender = true;
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { SITE_CONFIG, NOTES_CONFIG } from '../../config';
+import { getCollection, render } from 'astro:content';
+
+import NotesHeader from '../../islands/notes/Header.astro';
+import FeaturedQuote from '../../islands/notes/FeaturedQuote.astro';
+import CategoryFilter from '../../islands/notes/CategoryFilter.astro';
+import NoteItem from '../../islands/notes/NoteItem.astro';
+import '../../islands/notes/style.css';
+
+const serifFontHref = 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap';
+
+export async function getStaticPaths() {
+  const rawEntries = await getCollection('notes');
+  return rawEntries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { slug } = Astro.params;
+
+function extractCleanText(md = '', maxLength = 150) {
+  const plainText = md
+    .replace(/---[\s\S]*?---/g, '')
+    .replace(/^\s*(import|export)\s+.*$/gm, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+    .replace(/[#*`_~>-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return plainText.length > maxLength
+    ? plainText.slice(0, maxLength) + '...'
+    : plainText;
+}
+
+const rawEntries = await getCollection('notes');
+const noteItems = await Promise.all(
+  rawEntries.map(async (item) => {
+    const rendered = await render(item);
+    return {
+      ...item.data,
+      id: item.id,
+      Content: rendered.Content,
+      rawBody: item.body || '',
+    };
+  })
+);
+
+const activeIndex = noteItems.findIndex((item) => item.id === slug);
+const catSet = new Set<string>();
+noteItems.forEach((item) => { if (item?.category) catSet.add(item.category); });
+const categories = ['全部', ...Array.from(catSet)];
+
+const noteData: any = entry.data || {};
+const cleanBody = extractCleanText(entry.body || '');
+
+const displayTitle = noteData.title || noteData.quote || slug;
+const pageTitle = `${displayTitle} | Notes - ${SITE_CONFIG.title}`;
+
+let pageDesc = '';
+if (noteData.quote) {
+  const authorSuffix = noteData.author ? ` —— ${noteData.author}` : '';
+  pageDesc = `“${noteData.quote}”${authorSuffix}。${cleanBody || noteData.subtitle || ''}`.trim();
+} else {
+  pageDesc = noteData.description || noteData.subtitle || cleanBody || NOTES_CONFIG.subtitle;
+}
+
+if (pageDesc.length > 160) {
+  pageDesc = pageDesc.slice(0, 157) + '...';
+}
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://example.com';
+const noteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: noteData.quote ? `“${noteData.quote}” — 《${displayTitle}》` : displayTitle,
+  description: pageDesc,
+  url: `${siteOrigin}/notes/${encodeURIComponent(String(slug))}`,
+  inLanguage: 'zh-CN',
+  articleSection: noteData.category || '语阁',
+  author: { '@type': 'Person', name: noteData.author || SITE_CONFIG.logo || 'Quasar' },
+  publisher: { '@type': 'Organization', name: SITE_CONFIG.title },
+};
+---
+
+<BaseLayout
+  type="article"
+  title={pageTitle}
+  description={pageDesc}
+  jsonLd={noteJsonLd}
+>
+  <Fragment slot="head">
+    <link rel="preload" as="style" href={serifFontHref} onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href={serifFontHref} /></noscript>
+  </Fragment>
+
+  <notes-widget class="notes-viewport" data-active-slug={slug}>
+    <div class={`notes-container ${activeIndex >= 0 ? 'is-focus-mode' : ''}`.trim()} id="notes-container">
+      <NotesHeader
+        tagline={NOTES_CONFIG.tagline}
+        title={NOTES_CONFIG.title}
+        subtitle={NOTES_CONFIG.subtitle}
+      />
+
+      <FeaturedQuote initialItem={noteItems[0] || null} />
+
+      <CategoryFilter categories={categories} />
+
+      <section class="notes-list" id="notes-list" aria-label="语阁列表">
+        {noteItems.map((item, index) => {
+          const focusState =
+            activeIndex < 0
+              ? ''
+              : index === activeIndex
+                ? 'focused'
+                : index < activeIndex
+                  ? 'hide-up'
+                  : 'hide-down';
+          return <NoteItem item={item} index={index} focusState={focusState} />;
+        })}
+      </section>
+    </div>
+  </notes-widget>
+</BaseLayout>
+
+<script src="../../islands/notes/widget.js"></script>
