@@ -41,7 +41,7 @@ jobs:
           // 1. Update package.json: swap @astrojs/node -> @astrojs/vercel and safe sitemap rename for Vercel
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           delete pkg.dependencies['@astrojs/node'];
-          pkg.dependencies['@astrojs/vercel'] = '^9.0.0';
+          pkg.dependencies['@astrojs/vercel'] = '^11.0.18';
           pkg.scripts.build =
             "astro build && node -e \"const fs=require('fs');const p='.vercel/output/static/sitemap-index.xml';if(fs.existsSync(p))fs.renameSync(p,'.vercel/output/static/sitemap.xml')\"";
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8');
