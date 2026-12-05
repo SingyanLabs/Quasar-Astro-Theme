@@ -280,7 +280,10 @@ const cjkFontsHref =
       filter: blur(0px);
     }
   }
-  #main-content {
+  html.is-vt-transitioning .quasar-navbar {
+    view-transition-name: quasar-navbar;
+  }
+  html.is-vt-transitioning #main-content {
     view-transition-name: quasar-page;
   }
   ::view-transition-group(root),
@@ -447,9 +450,28 @@ const cjkFontsHref =
     };
 
     window.addEventListener('scroll', handleScrollState, { passive: true });
-    document.addEventListener('astro:before-swap', () => {
+    let vtResetTimer = null;
+    document.addEventListener('astro:before-preparation', () => {
+      clearTimeout(vtResetTimer);
+      document.documentElement.classList.add('is-vt-transitioning');
+    });
+    document.addEventListener('astro:before-swap', (ev) => {
       clearTimeout(scrollTimer);
       document.documentElement.classList.remove('is-scrolling');
+      document.documentElement.classList.add('is-vt-transitioning');
+      if (ev && ev.newDocument) {
+        ev.newDocument.documentElement.classList.add('is-vt-transitioning');
+      }
+      clearTimeout(vtResetTimer);
+      vtResetTimer = setTimeout(() => {
+        document.documentElement.classList.remove('is-vt-transitioning');
+      }, 480);
+    });
+    document.addEventListener('astro:page-load', () => {
+      clearTimeout(vtResetTimer);
+      vtResetTimer = setTimeout(() => {
+        document.documentElement.classList.remove('is-vt-transitioning');
+      }, 460);
     });
   })();
 </script>
