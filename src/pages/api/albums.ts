@@ -283,6 +283,19 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   // 2. Cursor 游标相册数据抓取（Edge Cache + SWR）
+  if (!cursor && !shareId) {
+    return new Response(
+      JSON.stringify({ photos: [], nextCursor: null, unconfigured: true }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'public, max-age=60',
+        },
+      }
+    );
+  }
+
   try {
     const jsonCacheKey = new Request(url.toString(), { method: 'GET' });
     if (edgeCache) {
@@ -344,6 +357,8 @@ export const GET: APIRoute = async ({ request }) => {
         headers: {
           'user-agent': BROWSER_UA,
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'accept-language': 'en-US,en;q=0.9',
+          cookie: 'SOCS=CAESHAgBEhJnd3NfMjAyNDA4MTUtMF9SQzEaAmVuIAEaBgiA_LyaBg',
         },
         redirect: 'follow',
       });
@@ -389,6 +404,7 @@ export const GET: APIRoute = async ({ request }) => {
           'content-type': 'application/json; charset=utf-8',
           'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=86400`,
           'cdn-cache-control': `public, max-age=${maxAge}, stale-while-revalidate=86400`,
+          'vercel-cdn-cache-control': `public, s-maxage=${maxAge}, stale-while-revalidate=86400`,
         },
       }
     );

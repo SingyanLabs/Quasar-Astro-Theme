@@ -172,7 +172,12 @@ import { loadGsap } from '../../core/island-scheduler.js';
       } else {
         hasMore = false;
         showSpinner(false);
-        updateNavbarStatus(`已加载全部，共 ${cachePool.length} 张`, false);
+        updateNavbarStatus(
+          data.unconfigured
+            ? '尚未配置相册 ID（请在 src/config.ts 填写 googleSharedId）'
+            : `已加载全部，共 ${cachePool.length} 张`,
+          false
+        );
       }
     } catch (e) {
       if (e.name === 'AbortError' || e.code === 20 || window.location.pathname.replace(/\/$/, '') !== '/albums') return;

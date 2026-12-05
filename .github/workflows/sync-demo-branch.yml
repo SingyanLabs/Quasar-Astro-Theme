@@ -71,6 +71,16 @@ jobs:
             );
             fs.writeFileSync('public/robots.txt', robots, 'utf8');
           }
+
+          // 4. Inject demo Google Photos share ID only on demo branch
+          if (fs.existsSync('src/config.ts')) {
+            let siteCfg = fs.readFileSync('src/config.ts', 'utf8');
+            siteCfg = siteCfg.replace(
+              /googleSharedId:\s*['"][^'"]*['"]/,
+              "googleSharedId: 'PtUsaMmHbd132Z749'"
+            );
+            fs.writeFileSync('src/config.ts', siteCfg, 'utf8');
+          }
           EOF
 
       - name: Update lockfile for Vercel build
