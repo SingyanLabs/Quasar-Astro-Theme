@@ -229,21 +229,26 @@ export const GET: APIRoute = async ({ request }) => {
 
       const fetchInit: RequestInit & { cf?: Record<string, unknown> } = {
         headers: upstreamHeaders,
-        cf: {
+        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(12000) : undefined,
+      };
+      if (edgeCache) {
+        fetchInit.cf = {
           cacheEverything: true,
           cacheTtl: 31536000,
-        },
-      };
+        };
+      }
 
       const response = await fetch(mediaUrl, fetchInit);
       if (!response.ok && response.status !== 206) {
         return new Response('Failed to fetch Google Photos media', { status: response.status });
       }
 
+      const contentType = response.headers.get('content-type') || 'image/webp';
       const responseHeaders = new Headers({
-        'content-type': response.headers.get('content-type') || 'image/webp',
-        'cache-control': 'public, max-age=31536000, immutable',
-        'cdn-cache-control': 'public, max-age=31536000, immutable',
+        'content-type': contentType,
+        'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable',
+        'cdn-cache-control': 'public, s-maxage=31536000, immutable',
+        'vercel-cdn-cache-control': 'public, s-maxage=31536000, immutable',
         'x-content-type-options': 'nosniff',
       });
 
@@ -253,7 +258,16 @@ export const GET: APIRoute = async ({ request }) => {
         if (val) responseHeaders.set(name, val);
       }
 
-      const outResponse = new Response(response.body, {
+      // 图片响应缓冲为 ArrayBuffer 并附带精确 content-length，避免 Vercel/Node Serverless 透传 undici 流时出现 Pending 挂起
+      const isVideoStream = contentType.startsWith('video/') || Boolean(forwardedRange);
+      let outBody: BodyInit | null = response.body;
+      if (!isVideoStream) {
+        const buf = await response.arrayBuffer();
+        responseHeaders.set('content-length', String(buf.byteLength));
+        outBody = buf;
+      }
+
+      const outResponse = new Response(outBody, {
         status: response.status,
         headers: responseHeaders,
       });
@@ -269,6 +283,19 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   // 2. Cursor 游标相册数据抓取（Edge Cache + SWR）
+  if (!cursor && !shareId) {
+    return new Response(
+      JSON.stringify({ photos: [], nextCursor: null, unconfigured: true }),
+      {
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'public, max-age=60',
+        },
+      }
+    );
+  }
+
   try {
     const jsonCacheKey = new Request(url.toString(), { method: 'GET' });
     if (edgeCache) {
@@ -330,6 +357,8 @@ export const GET: APIRoute = async ({ request }) => {
         headers: {
           'user-agent': BROWSER_UA,
           accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'accept-language': 'en-US,en;q=0.9',
+          cookie: 'SOCS=CAESHAgBEhJnd3NfMjAyNDA4MTUtMF9SQzEaAmVuIAEaBgiA_LyaBg',
         },
         redirect: 'follow',
       });
@@ -375,6 +404,7 @@ export const GET: APIRoute = async ({ request }) => {
           'content-type': 'application/json; charset=utf-8',
           'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=86400`,
           'cdn-cache-control': `public, max-age=${maxAge}, stale-while-revalidate=86400`,
+          'vercel-cdn-cache-control': `public, s-maxage=${maxAge}, stale-while-revalidate=86400`,
         },
       }
     );
