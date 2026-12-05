@@ -54,7 +54,7 @@ jobs:
           );
           cfg = cfg.replace(
             "adapter: node({ mode: 'standalone' }),",
-            "adapter: vercel(),"
+            "adapter: vercel({ webAnalytics: { enabled: true } }),"
           );
           cfg = cfg.replace(
             /site:\s*'[^']+'/,
@@ -80,6 +80,19 @@ jobs:
               "googleSharedId: 'PtUsaMmHbd132Z749'"
             );
             fs.writeFileSync('src/config.ts', siteCfg, 'utf8');
+          }
+
+          // 5. Inject Vercel Speed Insights (defer, zero extra dependency) into BaseLayout.astro only on demo branch
+          if (fs.existsSync('src/layouts/BaseLayout.astro')) {
+            let layout = fs.readFileSync('src/layouts/BaseLayout.astro', 'utf8');
+            const siSnippet =
+              '    <script is:inline>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>\n' +
+              '    <script defer src="/_vercel/speed-insights/script.js"></script>\n' +
+              '  </head>';
+            if (!layout.includes('/_vercel/speed-insights/script.js')) {
+              layout = layout.replace('  </head>', siSnippet);
+              fs.writeFileSync('src/layouts/BaseLayout.astro', layout, 'utf8');
+            }
           }
           EOF
 
