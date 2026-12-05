@@ -1,0 +1,100 @@
+---
+import { EARTH_CONFIG } from '../../config';
+import './style.css';
+
+interface Props {
+  id?: string;
+  starRatio?: number;
+  manualTrigger?: boolean;
+  mini?: boolean;
+}
+
+const {
+  id = 'earth-container',
+  starRatio = 1,
+  manualTrigger = false,
+  mini = false,
+} = Astro.props;
+
+const computedStars = mini
+  ? 80
+  : Math.max(25, Math.floor(EARTH_CONFIG.rendering.starsCount * starRatio));
+---
+<div
+  id={id}
+  class="earth-container"
+  data-earth-island={manualTrigger ? 'manual' : 'auto'}
+  data-mini={mini ? 'true' : 'false'}
+  data-lat={EARTH_CONFIG.focusLocation.latitude}
+  data-lon={EARTH_CONFIG.focusLocation.longitude}
+  data-saturation={EARTH_CONFIG.rendering.saturation}
+  data-starcount={computedStars}
+  aria-hidden="true"
+></div>
+
+<script>
+  import { registerIsland, observeOnce, scheduleIdle } from '../../core/island-scheduler.js';
+
+  registerIsland('earth-island', {
+    selector: '[data-earth-island="auto"]',
+    strategy: 'immediate',
+    mount({ signal }) {
+      const cleanups: Array<() => void> = [];
+      const containers = document.querySelectorAll<HTMLElement>('[data-earth-island="auto"]');
+
+      containers.forEach((container) => {
+        if (container.querySelector('canvas')) return;
+
+        const stopObserve = observeOnce(
+          container,
+          () => {
+            const loadAndMount = async () => {
+              if (signal.aborted || !container.isConnected || container.querySelector('canvas')) return;
+              const { mountEarthInstance } = await import('./engine.js');
+              const destroy = await mountEarthInstance(container, signal);
+              if (!container.closest('[data-astro-transition-persist]')) {
+                cleanups.push(destroy);
+              }
+            };
+
+            const introEl = document.getElementById('intro-container');
+            const isIntroActive = Boolean(
+              introEl &&
+              introEl.style.display !== 'none' &&
+              !(window as any)._introHasPlayed &&
+              !(window as any).__quasarIntroRevealed &&
+              !document.documentElement.classList.contains('perf-degraded')
+            );
+
+            if (isIntroActive) {
+              let triggered = false;
+              const trigger = () => {
+                if (triggered || signal.aborted) return;
+                triggered = true;
+                loadAndMount();
+              };
+              window.addEventListener('intro-reveal', trigger, { once: true, signal });
+              window.addEventListener('intro-complete', trigger, { once: true, signal });
+            } else {
+              const scheduleMount = () => {
+                const cancelIdle = scheduleIdle(loadAndMount, 1000);
+                cleanups.push(cancelIdle);
+              };
+              if (document.readyState === 'complete') {
+                scheduleMount();
+              } else {
+                window.addEventListener('load', scheduleMount, { once: true, signal });
+              }
+            }
+          },
+          { rootMargin: '120px 0px', threshold: 0.01 }
+        );
+        cleanups.push(stopObserve);
+      });
+
+      return () => {
+        cleanups.forEach((fn) => fn());
+      };
+    },
+  });
+</script>

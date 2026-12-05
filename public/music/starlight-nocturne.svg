@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <radialGradient id="bg-starlight-nocturne" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#4F46E5" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#090814" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#020308"/>
+    </radialGradient>
+    <radialGradient id="orb-starlight-nocturne" cx="36%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#EEF2FF"/>
+      <stop offset="42%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0.25"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-starlight-nocturne)"/>
+  <circle cx="300" cy="275" r="190" fill="none" stroke="#818CF8" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="6 10"/>
+  <circle cx="300" cy="275" r="138" fill="none" stroke="#EEF2FF" stroke-opacity="0.32" stroke-width="1"/>
+  <circle cx="300" cy="275" r="88" fill="url(#orb-starlight-nocturne)"/>
+  <ellipse cx="300" cy="275" rx="172" ry="44" transform="rotate(-18 300 275)" fill="none" stroke="#EEF2FF" stroke-opacity="0.55" stroke-width="2.5"/>
+  <text x="48" y="512" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="800" letter-spacing="-0.5">Starlight Nocturne</text>
+  <text x="48" y="546" fill="#EEF2FF" fill-opacity="0.72" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500" letter-spacing="1.8">QUASAR SOUNDSCAPES · CC0</text>
+</svg>

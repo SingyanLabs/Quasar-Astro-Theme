@@ -1,133 +1,106 @@
 ---
-// src/pages/404.astro
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Earth from '../components/Earth.astro';
+import Earth from '../islands/earth/Earth.astro';
 import { SITE_CONFIG } from '../config';
 ---
 
-<BaseLayout 
+<BaseLayout
+  noindex={true}
   title={`404 Not Found | ${SITE_CONFIG.title}`}
   description={`${SITE_CONFIG.notFoundMessage}`}
 >
-  <!-- 按钮原点扩散圆形转场遮罩层 -->
-  <div id="transition-overlay" class="transition-overlay"></div>
+  <div id="transition-overlay" class="transition-overlay" aria-hidden="true"></div>
 
-  <div class="not-found-stage">
-    <div class="not-found-container">
-      
-      <!-- 404 艺术化排版：中间的 0 用地球代替 -->
-      <div class="error-code-wrapper">
-        <span class="error-digit">4</span>
-        <div class="error-earth-zero">
-          <Earth />
-          <!-- 🔑 仅在 404 页面拦截并削减地球星空粒子数 90%，防止密集恐惧 -->
-          <script is:inline>
-            const earthContainer = document.getElementById('earth-container');
-            if (earthContainer && earthContainer.dataset.starcount) {
-              const originalCount = parseInt(earthContainer.dataset.starcount) || 2000;
-              earthContainer.dataset.starcount = Math.max(30, Math.floor(originalCount * 0.1));
-            }
-          </script>
+  <section class="err-stage" aria-label="404 页面未找到">
+    <div class="err-container">
+      <div class="err-eyebrow">
+        <span class="err-dot" aria-hidden="true"></span>
+        <span>404 · LOST IN ORBIT</span>
+      </div>
+
+      <div class="err-code-row">
+        <span class="err-digit">4</span>
+        <div class="err-earth-orb">
+          <div class="err-orbit-ring" aria-hidden="true"></div>
+          <Earth id="earth-404" mini={true} />
         </div>
-        <span class="error-digit">4</span>
+        <span class="err-digit">4</span>
       </div>
 
-      <!-- 动态扫描横线 -->
-      <div class="animated-divider-box">
-        <div class="divider-bar"></div>
-      </div>
+      <div class="err-divider" aria-hidden="true"></div>
 
-      <!-- 提示语（从 config 读取）与右侧动画主页 Icon 按钮 -->
-      <div class="error-content-row">
-        <p class="error-message">{SITE_CONFIG.notFoundMessage}</p>
-        <a href="/" class="home-icon-btn" id="home-link" title="返回主页">
-          <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <p class="err-message">{SITE_CONFIG.notFoundMessage}</p>
+
+      <div class="err-actions">
+        <button type="button" class="err-back-btn" id="err-back-btn">返回上一页</button>
+        <a href="/" class="home-icon-btn" id="home-link" title="返回主页" aria-label="返回主页">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+          </svg>
         </a>
       </div>
-
     </div>
-  </div>
+  </section>
 </BaseLayout>
 
 <script>
-  // 加快 404 页面中地球转动速度
-  window._quasarAnimationSpeedMultiplier = 2.5;
-
-  const init404Animations = () => {
-    // 1. 防御性检查 GSAP 引擎，执行丝滑的 GPU 加速页面入场动效
-    if (window.gsap) {
-      gsap.fromTo('.error-digit', 
-        { opacity: 0, y: 35, scale: 0.9, force3D: true }, 
-        { opacity: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.12, ease: 'power3.out', force3D: true }
-      );
-      gsap.fromTo('.error-earth-zero', 
-        { opacity: 0, scale: 0.4, rotation: -30, force3D: true }, 
-        { opacity: 1, scale: 1, rotation: 0, duration: 1.0, ease: 'back.out(1.7)', delay: 0.15, force3D: true }
-      );
-      gsap.fromTo('.animated-divider-box', 
-        { scaleX: 0, opacity: 0, force3D: true }, 
-        { scaleX: 1, opacity: 1, duration: 0.8, ease: 'power2.out', delay: 0.4, force3D: true }
-      );
-      gsap.fromTo('.error-content-row', 
-        { opacity: 0, y: 20, force3D: true }, 
-        { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out', delay: 0.6, force3D: true }
-      );
-    }
-
-    // 2. 点击按钮：精准从按钮坐标出发，1秒线性扩散转场
+  const init404Page = () => {
     const homeBtn = document.getElementById('home-link');
+    const backBtn = document.getElementById('err-back-btn');
     const overlay = document.getElementById('transition-overlay');
+    if (!homeBtn || homeBtn.dataset.bound === 'true') return;
+    homeBtn.dataset.bound = 'true';
 
-    if (homeBtn && overlay) {
-      const updateButtonOrigin = () => {
-        const rect = homeBtn.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        overlay.style.setProperty('--x', `${x}px`);
-        overlay.style.setProperty('--y', `${y}px`);
+    backBtn?.addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = '/';
+    });
+
+    if (overlay) {
+      const updateOrigin = () => {
+        const r = homeBtn.getBoundingClientRect();
+        overlay.style.setProperty('--x', `${r.left + r.width / 2}px`);
+        overlay.style.setProperty('--y', `${r.top + r.height / 2}px`);
       };
-
-      updateButtonOrigin();
-      window.addEventListener('resize', updateButtonOrigin);
+      updateOrigin();
+      window.addEventListener('resize', updateOrigin, { passive: true });
 
       homeBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        const targetUrl = homeBtn.getAttribute('href');
-
-        updateButtonOrigin();
+        const href = homeBtn.getAttribute('href') || '/';
+        updateOrigin();
         overlay.classList.add('active');
-
-        setTimeout(() => {
-          window.location.href = targetUrl;
-        }, 950);
+        setTimeout(() => { window.location.href = href; }, 760);
       });
     }
   };
 
-  // 兼容 DOM 原生加载与 SPA 页面视图切换事件
-  document.addEventListener('DOMContentLoaded', init404Animations);
-  document.addEventListener('astro:page-load', init404Animations);
+  document.addEventListener('DOMContentLoaded', init404Page);
+  document.addEventListener('astro:page-load', init404Page);
 </script>
 
 <style>
-  /* 按钮原点扩散圆形转场遮罩层 */
+  @keyframes errRise {
+    from { opacity: 0; transform: translate3d(0, 16px, 0); filter: blur(6px); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  }
+
   .transition-overlay {
     position: fixed;
     inset: 0;
-    background-color: #000000;
+    background-color: #030303;
     z-index: 99999;
     clip-path: circle(0px at var(--x, 50%) var(--y, 50%));
     pointer-events: none;
-    transition: clip-path 1s linear;
+    transition: clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1);
     will-change: clip-path;
   }
-
   .transition-overlay.active {
     clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
     pointer-events: auto;
   }
 
-  .not-found-stage {
+  .err-stage {
     position: relative;
     width: 100vw;
     height: 100vh;
@@ -135,170 +108,151 @@ import { SITE_CONFIG } from '../config';
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 2;
     overflow: hidden;
+    background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(1, 94, 251, 0.09) 0%, #030303 74%);
+    transition: background 0.35s ease;
   }
 
-  .not-found-container {
+  .err-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1.8rem;
     text-align: center;
+    gap: 1.45rem;
     padding: 2rem 1.5rem;
-    max-width: 50rem;
+    max-width: 44rem;
     width: 100%;
+    animation: errRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  .error-code-wrapper {
+  .err-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    color: rgba(226, 232, 244, 0.56);
+  }
+
+  .err-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--themeColor, #015EFB);
+    box-shadow: 0 0 10px rgba(1, 94, 251, 0.8);
+  }
+
+  .err-code-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1.2rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-weight: 800;
-    font-size: clamp(5.5rem, 15vw, 11rem);
-    line-height: 1;
-    letter-spacing: -0.03em;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
-
-  .error-digit {
-    color: #ffffff;
-    text-shadow: 0 0 40px rgba(255, 255, 255, 0.25);
+    gap: clamp(0.8rem, 2.4vw, 1.8rem);
     user-select: none;
-    transform: translateZ(0);
-    will-change: transform, opacity;
-    backface-visibility: hidden;
   }
 
-  .error-earth-zero {
+  .err-digit {
+    font-family: 'Google Sans Flex', 'Plus Jakarta Sans', sans-serif;
+    font-size: clamp(5.2rem, 14vw, 10.2rem);
+    font-weight: 700;
+    font-variation-settings: 'wght' 700, 'opsz' 144;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    color: #ffffff;
+  }
+
+  .err-earth-orb {
     position: relative;
-    width: clamp(4.8rem, 12.5vw, 9.5rem);
-    height: clamp(4.8rem, 12.5vw, 9.5rem);
+    width: clamp(5.2rem, 13vw, 9.6rem);
+    height: clamp(5.2rem, 13vw, 9.6rem);
     border-radius: 50%;
     overflow: hidden;
-    box-shadow: 0 0 40px rgba(1, 94, 251, 0.35);
-    display: inline-block;
-    vertical-align: middle;
-    background: #ffffff;
-    transition: background-color 0.4s ease, box-shadow 0.4s ease;
-    transform: translateZ(0);
-    will-change: transform, opacity;
-    backface-visibility: hidden;
     flex-shrink: 0;
+    box-shadow: 0 0 42px rgba(1, 94, 251, 0.22);
   }
 
-  .animated-divider-box {
-    width: 100%;
-    max-width: 380px;
-    height: 2px;
-    position: relative;
-    overflow: hidden;
-    margin: 0.5rem 0;
-    transform: translateZ(0);
-    will-change: transform, opacity;
-  }
-
-  .divider-bar {
+  .err-orbit-ring {
     position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, var(--themeColor, #015EFB), transparent);
-    animation: linePulse 3s ease-in-out infinite;
+    inset: 2px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+    z-index: 3;
   }
 
-  @keyframes linePulse {
-    0%, 100% { opacity: 0.3; transform: scaleX(0.8); }
-    50% { opacity: 1; transform: scaleX(1.2); filter: drop-shadow(0 0 8px var(--themeColor, #015EFB)); }
+  .err-divider {
+    width: 140px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.65), transparent);
   }
 
-  .error-content-row {
+  .err-message {
+    font-size: clamp(0.92rem, 2vw, 1.06rem);
+    color: rgba(226, 232, 244, 0.62);
+    line-height: 1.65;
+    max-width: 420px;
+    margin: 0;
+  }
+
+  .err-actions {
     display: flex;
-    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    gap: 1.5rem;
-    flex-wrap: wrap;
-    transform: translateZ(0);
-    will-change: transform, opacity;
+    gap: 14px;
+    margin-top: 4px;
   }
 
-  .error-message {
-    font-size: clamp(0.95rem, 2.2vw, 1.25rem);
-    color: rgba(255, 255, 255, 0.65);
-    font-weight: 500;
-    letter-spacing: 0.5px;
+  .err-back-btn {
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(226, 232, 244, 0.8);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.22s ease;
+  }
+
+  .err-back-btn:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    transform: translateY(-1px);
   }
 
   .home-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 3.2rem;
-    height: 3.2rem;
-    background-color: var(--themeColor, #015EFB);
-    color: #ffffff;
+    width: 3rem;
+    height: 3rem;
     border-radius: 50%;
+    background: var(--themeColor, #015EFB);
+    color: #ffffff;
     text-decoration: none;
-    box-shadow: 0 4px 20px rgba(1, 94, 251, 0.4);
-    animation: iconFloat 3s ease-in-out infinite;
-    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
-    transform: translateZ(0);
-    will-change: transform;
-    backface-visibility: hidden;
-    flex-shrink: 0;
+    box-shadow: 0 6px 22px rgba(1, 94, 251, 0.4);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
   }
 
   .home-icon-btn:hover {
-    transform: scale(1.15) translateY(-3px) translateZ(0);
-    box-shadow: 0 8px 30px rgba(1, 94, 251, 0.6);
-    animation-play-state: paused;
+    transform: scale(1.1) translateY(-2px);
+    box-shadow: 0 10px 28px rgba(1, 94, 251, 0.58);
   }
 
-  .home-icon-btn:active {
-    transform: scale(0.95) translateZ(0);
+  :global(html.light-mode) .transition-overlay { background-color: #f5f5f7; }
+  :global(html.light-mode) .err-stage {
+    background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(1, 94, 251, 0.055) 0%, #f5f5f7 74%) !important;
   }
-
-  @keyframes iconFloat {
-    0%, 100% { transform: translateY(0) translateZ(0); }
-    50% { transform: translateY(-5px) translateZ(0); }
-  }
-
-  /* ⚡ 移动端小屏幕与竖屏独立优化 */
-  @media (max-width: 768px) {
-    .not-found-container {
-      gap: 1.2rem;
-      padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
-    }
-    .error-code-wrapper {
-      gap: 0.6rem;
-    }
-    .animated-divider-box {
-      max-width: 75%;
-    }
-    .error-content-row {
-      flex-direction: column;
-      gap: 1rem;
-    }
-  }
-
-  /* ⚡ 浅色模式全站无缝统一适配 */
-  :global(html.light-mode) .transition-overlay {
-    background-color: #000000;
-  }
-
-  :global(html.light-mode) .error-digit {
+  :global(html.light-mode) .err-eyebrow { color: rgba(29, 29, 31, 0.5); }
+  :global(html.light-mode) .err-digit { color: #1d1d1f; }
+  :global(html.light-mode) .err-orbit-ring { border-color: rgba(0, 0, 0, 0.08); }
+  :global(html.light-mode) .err-earth-orb { box-shadow: 0 0 32px rgba(1, 94, 251, 0.14); }
+  :global(html.light-mode) .err-message { color: #6e6e73; }
+  :global(html.light-mode) .err-back-btn {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.09);
     color: #1d1d1f;
-    text-shadow: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   }
-
-  :global(html.light-mode) .error-message {
-    color: rgba(0, 0, 0, 0.65);
-  }
-
-  :global(html.light-mode) .error-earth-zero {
-    background: #000000;
-    box-shadow: 0 0 30px rgba(1, 94, 251, 0.25);
-  }
+  :global(html.light-mode) .err-back-btn:hover { border-color: rgba(0, 0, 0, 0.2); }
 </style>

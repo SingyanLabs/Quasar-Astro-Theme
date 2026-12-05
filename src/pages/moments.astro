@@ -52,7 +52,7 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
 
 <BaseLayout 
   title={`Moments | ${SITE_CONFIG.title}`}
-  description={`{SITE_CONFIG.subtitle}`}
+  description={SITE_CONFIG.subtitle}
 >
   <div class="split-viewport">
     <aside class="sidebar-timeline animate-sidebar">
@@ -95,13 +95,14 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
           const itemMonth = getMonth(item);
           const thumbUrl = item.data.thumbnail || item.data.images?.[0];
           return (
-            <div 
+            <a
+              href={`/moments/${encodeURIComponent(itemId)}`} data-astro-prefetch="false"
               class={`timeline-item animate-item ${index === 0 ? 'active' : ''}`}
               data-id={itemId}
               data-title={item.data.title}
               data-year={itemYear}
               data-month={itemMonth}
-              style={`animation-delay: ${index * 0.04}s`}
+              style={`animation-delay: ${index * 0.04}s; text-decoration: none; color: inherit;`}
             >
               <div class="date-col">
                 <span class="day-num">{item.data.day || '01'}</span>
@@ -114,13 +115,13 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
                 <div class="item-title">{item.data.title}</div>
                 <div class="item-sub">{item.data.subtitle}</div>
               </div>
-            </div>
+            </a>
           );
         })}
       </div>
     </aside>
 
-    <main class="main-detail-area">
+    <section class="main-detail-area" aria-label="时刻详情">
       <div class="detail-scroll-container">
         {sortedMoments.map((item, index) => {
           const itemId = item.id || item.slug;
@@ -196,7 +197,7 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
           );
         })}
       </div>
-    </main>
+    </section>
   </div>
 
   <script id="moments-json" type="application/json">
@@ -214,10 +215,10 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
   </script>
 </BaseLayout>
 
-<script src="../assets/scripts/moments.js"></script>
+<script src="../islands/moments/engine.js"></script>
 
 <style is:global id="moments-style">
-  @import "../assets/styles/moments.css";
+  @import "../islands/moments/style.css";
 
   article.detail-card {
     position: relative !important;

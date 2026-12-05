@@ -1,22 +1,18 @@
 ---
-// src/pages/music.astro
 import BaseLayout from '../layouts/BaseLayout.astro';
-import MusicBackground from '../components/music/MusicBackground.astro';
-import MusicPlayerLeft from '../components/music/MusicPlayerLeft.astro';
-import MusicRightPanels from '../components/music/MusicRightPanels.astro';
+import MusicBackground from '../islands/music/Background.astro';
+import MusicPlayerLeft from '../islands/music/PlayerLeft.astro';
+import MusicRightPanels from '../islands/music/RightPanels.astro';
 import { SITE_CONFIG } from '../config';
-
-import '../assets/styles/music.css';
+import '../islands/music/style.css';
 import { getCollection } from 'astro:content';
 
-let rawMusicPosts = [];
+let rawMusicPosts: any[] = [];
 try {
   rawMusicPosts = await getCollection('music');
-} catch (e) {
+} catch {
   rawMusicPosts = [];
 }
-
-const cleanPublicUrl = (url = '') => url.replace(/^\/?public\//, '/');
 
 const playlist = rawMusicPosts.map((post) => {
   const fm = post.data || {};
@@ -30,32 +26,45 @@ const playlist = rawMusicPosts.map((post) => {
     album: fm.album || '',
     audioUrl: fm.audioUrl || '',
     lyricUrl: fm.lyricUrl || '',
-    coverUrl: fm.coverUrl || ''
+    coverUrl: fm.coverUrl || '',
   };
 });
 ---
+<BaseLayout title={`Music | ${SITE_CONFIG.title}`} description={SITE_CONFIG.subtitle}>
+  <div id="playlist-data-store" data-json={JSON.stringify(playlist)} hidden aria-hidden="true"></div>
 
-<BaseLayout 
-  title={`Music | ${SITE_CONFIG.title}`}
-  description={`{SITE_CONFIG.subtitle}`}
->
-  <!-- 引入音乐解析依赖 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js" is:inline></script>
-  <!-- 引入核心播放器引擎 (Vite 将自动压缩并优化它) -->
-  <script>
-    import '../assets/scripts/music-engine.js';
-  </script>
-
-  <!-- 将服务端数据水合到客户端 -->
-  <div id="playlist-data-store" data-json={JSON.stringify(playlist)} style="display: none;"></div>
-
-  <!-- 分布式群岛组件 -->
   <MusicBackground />
 
-  <main class="music-stage">
+  <section class="music-stage" id="music-island-root" aria-label="音乐播放器">
     <div class="music-grid">
       <MusicPlayerLeft />
       <MusicRightPanels />
     </div>
-  </main>
+  </section>
+
+  <!-- 零阻塞首屏外壳：点击播放/切歌或视口空闲时按需动态加载音频引擎 -->
+  <script>
+    import { registerIsland } from '../core/island-scheduler.js';
+
+    registerIsland('music-island', {
+      selector: '#music-island-root',
+      strategy: 'immediate',
+      mount({ root, signal, scheduleIdle }) {
+        let booted = false;
+        const boot = async () => {
+          if (booted || signal.aborted) return;
+          booted = true;
+          const { bootMusicEngine } = await import('../islands/music/engine.js');
+          if (!signal.aborted) bootMusicEngine();
+        };
+
+        // 交互优先唤醒（点击任意控制按钮立刻加载）
+        root.addEventListener('pointerdown', boot, { once: true, passive: true, signal });
+        // 或在主线程空闲后自动唤醒以完成封面与歌单渲染
+        const cancelIdle = scheduleIdle(boot, 600);
+
+        return () => cancelIdle();
+      },
+    });
+  </script>
 </BaseLayout>

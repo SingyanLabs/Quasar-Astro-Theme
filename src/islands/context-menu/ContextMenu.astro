@@ -1,0 +1,65 @@
+---
+---
+<div
+  id="quasar-context-menu"
+  class="quasar-context-menu"
+  role="menu"
+  aria-label="站点快捷菜单"
+  aria-hidden="true"
+  inert
+></div>
+<div id="quasar-ctx-toast" class="quasar-ctx-toast" role="status" aria-live="polite"></div>
+
+<script>
+  let menuModulePromise: Promise<typeof import('./engine.js')> | null = null;
+
+  const ensureMenuStyle = () =>
+    new Promise<void>((resolve) => {
+      if (document.getElementById('quasar-context-menu-css')) return resolve();
+      const link = document.createElement('link');
+      link.id = 'quasar-context-menu-css';
+      link.rel = 'stylesheet';
+      link.href = '/styles/context-menu.css';
+      link.onload = () => resolve();
+      link.onerror = () => resolve();
+      document.head.appendChild(link);
+    });
+
+  const loadMenu = () => {
+    if (!menuModulePromise) {
+      menuModulePromise = Promise.all([ensureMenuStyle(), import('./engine.js')]).then(([, mod]) => mod);
+    }
+    return menuModulePromise;
+  };
+
+  if (!(window as any).__quasarCtxBound) {
+    (window as any).__quasarCtxBound = true;
+    // 在捕获阶段监听 window，避免被 Three.js OrbitControls / GSAP Draggable 或子元素拦截
+    window.addEventListener(
+      'contextmenu',
+      (e: MouseEvent) => {
+        if (e.shiftKey) return;
+        const rawTarget = e.target as Node | null;
+        const target =
+          rawTarget && rawTarget.nodeType === 3
+            ? rawTarget.parentElement
+            : (rawTarget as Element | null);
+
+        if (target?.closest?.('input, textarea, [contenteditable="true"], select')) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        loadMenu()
+          .then(({ openContextMenu }) => openContextMenu(clientX, clientY, target))
+          .catch(() => {});
+      },
+      { capture: true }
+    );
+  }
+</script>
+
+<style is:global>
+  #quasar-context-menu[aria-hidden="true"], #quasar-ctx-toast:not(.show) { display: none; }
+</style>

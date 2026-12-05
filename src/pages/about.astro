@@ -2,19 +2,19 @@
 // src/pages/about.astro
 import { SITE_CONFIG, ABOUT_CONFIG } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Earth from '../components/Earth.astro';
+import Earth from '../islands/earth/Earth.astro';
 
 // 引入拆分后的各个二级模块组件
-import StageCapabilities from '../components/about/StageCapabilities.astro';
-import StageMosaic from '../components/about/StageMosaic.astro';
-import StageDeepdive from '../components/about/StageDeepdive.astro';
-import StageRetirement from '../components/about/StageRetirement.astro';
-import StageTechStack from '../components/about/StageTechStack.astro';
-import StageContact from '../components/about/StageContact.astro';
-import FloatingDock from '../components/about/FloatingDock.astro';
+import StageCapabilities from '../islands/about/StageCapabilities.astro';
+import StageMosaic from '../islands/about/StageMosaic.astro';
+import StageDeepdive from '../islands/about/StageDeepdive.astro';
+import StageRetirement from '../islands/about/StageRetirement.astro';
+import StageTechStack from '../islands/about/StageTechStack.astro';
+import StageContact from '../islands/about/StageContact.astro';
+import FloatingDock from '../islands/about/FloatingDock.astro';
 
 // 引入独立抽离的 CSS 样式文件
-import '../assets/styles/about.css';
+import '../islands/about/style.css';
 ---
 
 <BaseLayout 
@@ -33,10 +33,7 @@ import '../assets/styles/about.css';
   </div>
 
   <!-- 根视口：利用 dataset 将配置项安全地传给客户端 JS，减轻服务端负担 -->
-  <main 
-    class="about-cinematic-viewport opacity-0" 
-    id="about-viewport"
-  >
+  <section class="about-cinematic-viewport opacity-0" id="about-viewport" aria-label="关于我">
     <StageCapabilities />
     <StageMosaic />
     <StageDeepdive />
@@ -44,10 +41,10 @@ import '../assets/styles/about.css';
     <StageTechStack />
     <StageContact />
     <FloatingDock />
-  </main>
+  </section>
 </BaseLayout>
 
-<!-- 💡 使用 ES Module 相对路径导入，打包时 Vite 会自动将其打包输出并正确关联路径 -->
+<!-- 使用 ES Module 相对路径导入，打包时 Vite 会自动将其打包输出并正确关联路径 -->
 <script>
-  import '../assets/scripts/about-animations.js';
+  import '../islands/about/engine.js';
 </script>

@@ -1,16 +1,15 @@
 ---
-// src/pages/notes.astro
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE_CONFIG, NOTES_CONFIG } from '../config';
 import { getCollection, render } from 'astro:content';
 
-// 导入拆分后的子组件
-import NotesHeader from '../components/notes/NotesHeader.astro';
-import CategoryFilter from '../components/notes/CategoryFilter.astro';
-import NoteItem from '../components/notes/NoteItem.astro';
+import NotesHeader from '../islands/notes/Header.astro';
+import FeaturedQuote from '../islands/notes/FeaturedQuote.astro';
+import CategoryFilter from '../islands/notes/CategoryFilter.astro';
+import NoteItem from '../islands/notes/NoteItem.astro';
+import '../islands/notes/style.css';
 
-// 导入独立的外部 CSS 模块
-import '../assets/styles/notes.css';
+const serifFontHref = 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap';
 
 let noteItems: any[] = [];
 let categories: string[] = ['全部'];
@@ -31,7 +30,6 @@ try {
               rawBody: entry.body || '',
             };
           } catch (err) {
-            // 🌟 生产环境屏蔽内部解析报错与堆栈，仅在开发环境打印调试
             if (import.meta.env.DEV) {
               console.error(`[Notes DEV] 文件 ${entry?.id} 解析异常:`, err);
             }
@@ -48,31 +46,35 @@ try {
     categories = ['全部', ...Array.from(catSet)];
   }
 } catch (e) {
-  // 🌟 生产环境静默处理并降级为空数组，避免在控制台与终端裸露环境信息
   if (import.meta.env.DEV) {
     console.error('[Notes DEV] Content collection 加载失败:', e);
   }
 }
 ---
 
-<BaseLayout 
+<BaseLayout
   title={`Notes | ${SITE_CONFIG.title}`}
   description={`${NOTES_CONFIG.tagline}\n${NOTES_CONFIG.subtitle}`}
 >
+  <Fragment slot="head">
+    <link rel="preload" as="style" href={serifFontHref} onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href={serifFontHref} /></noscript>
+  </Fragment>
+
   <notes-widget class="notes-viewport">
+    <div class="notes-starry-backdrop" aria-hidden="true"></div>
     <div class="notes-container" id="notes-container">
-      
-      <!-- 1. Header 头部区 -->
-      <NotesHeader 
-        title={NOTES_CONFIG.title} 
-        subtitle={NOTES_CONFIG.subtitle} 
+      <NotesHeader
+        tagline={NOTES_CONFIG.tagline}
+        title={NOTES_CONFIG.title}
+        subtitle={NOTES_CONFIG.subtitle}
       />
 
-      <!-- 2. 分类筛选栏 -->
+      <FeaturedQuote initialItem={noteItems[0] || null} />
+
       <CategoryFilter categories={categories} />
 
-      <!-- 3. 原位展开·无界极简列表 -->
-      <main class="notes-list" id="notes-list">
+      <section class="notes-list" id="notes-list" aria-label="语阁列表">
         {noteItems.length > 0 ? (
           noteItems.map((item, index) => (
             <NoteItem item={item} index={index} />
@@ -82,11 +84,9 @@ try {
             <p>暂无内容，请在 <code>src/content/notes/</code> 目录下添加 Markdown 文件。</p>
           </div>
         )}
-      </main>
-
+      </section>
     </div>
   </notes-widget>
 </BaseLayout>
 
-<!-- 引入独立的客户端 Web Component JS 逻辑 -->
-<script src="../assets/scripts/notes-widget.js"></script>
+<script src="../islands/notes/widget.js"></script>

@@ -10,11 +10,12 @@ const postsCollection = defineCollection({
     title: z.string(),
     subtitle: z.string().optional(),
     description: z.string().optional(),
-    pubDate: z.string().or(z.date()).optional(),
+    pubDate: z.coerce.date().optional(),
     category: z.string().default('Uncategorized'),
     tags: z.array(z.string()).default([]),
     cover: z.string().optional(),
     readTime: z.string().default('5 min read'),
+    draft: z.boolean().default(false),
   }),
 });
 

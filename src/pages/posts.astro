@@ -3,8 +3,8 @@
 import { getCollection } from 'astro:content';
 import { SITE_CONFIG, POSTS_CONFIG } from '../config.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PostCard from '../components/posts/PostCard.astro';
-import '../assets/styles/posts.css';
+import PostCard from '../islands/posts/PostCard.astro';
+import '../islands/posts/style.css';
 
 const rawPosts = await getCollection('posts');
 
@@ -78,6 +78,6 @@ const themeColorRgb = hexToRgb(themeColor);
   </div>
 
   <script>
-    import '../assets/scripts/posts.js';
+    import '../islands/posts/engine.js';
   </script>
 </BaseLayout>

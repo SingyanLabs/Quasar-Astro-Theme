@@ -1,17 +1,18 @@
 ---
-// src/pages/notes/[...slug].astro
 export const prerender = true;
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { SITE_CONFIG, NOTES_CONFIG } from '../../config';
 import { getCollection, render } from 'astro:content';
 
-import NotesHeader from '../../components/notes/NotesHeader.astro';
-import CategoryFilter from '../../components/notes/CategoryFilter.astro';
-import NoteItem from '../../components/notes/NoteItem.astro';
-import '../../assets/styles/notes.css';
+import NotesHeader from '../../islands/notes/Header.astro';
+import FeaturedQuote from '../../islands/notes/FeaturedQuote.astro';
+import CategoryFilter from '../../islands/notes/CategoryFilter.astro';
+import NoteItem from '../../islands/notes/NoteItem.astro';
+import '../../islands/notes/style.css';
 
-// 1. 生成所有笔记的静态路由，并通过 props 传入对应 entry
+const serifFontHref = 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&display=swap';
+
 export async function getStaticPaths() {
   const rawEntries = await getCollection('notes');
   return rawEntries.map((entry) => ({
@@ -23,27 +24,25 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { slug } = Astro.params;
 
-// 2. 清洗 Markdown 正文语法，提取适合 SEO 的纯文本摘要
 function extractCleanText(md = '', maxLength = 150) {
   const plainText = md
-    .replace(/---[\s\S]*?---/g, '')                  // 1. 剔除 Frontmatter
-    .replace(/^\s*(import|export)\s+.*$/gm, '')      // 2. 剔除 MDX 导入
-    .replace(/<!--[\s\S]*?-->/g, '')                 // 3. 剔除注释
-    .replace(/```[\s\S]*?```/g, '')                  // 4. 剔除代码块
-    .replace(/<[^>]+>/g, '')                         // 5. 剔除 HTML 标签
-    .replace(/`([^`]+)`/g, '$1')                     // 6. 剔除行内代码符号
-    .replace(/!\[.*?\]\(.*?\)/g, '')                 // 7. 剔除图片
-    .replace(/\[(.*?)\]\(.*?\)/g, '$1')              // 8. 提取链接纯文本
-    .replace(/[#*`_~>-]/g, ' ')                      // 9. 剔除 Markdown 样式符
-    .replace(/\s+/g, ' ')                            // 10. 压缩多余空格
+    .replace(/---[\s\S]*?---/g, '')
+    .replace(/^\s*(import|export)\s+.*$/gm, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+    .replace(/[#*`_~>-]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 
-  return plainText.length > maxLength 
-    ? plainText.slice(0, maxLength) + '...' 
+  return plainText.length > maxLength
+    ? plainText.slice(0, maxLength) + '...'
     : plainText;
 }
 
-// 3. 获取所有笔记供列表渲染
 const rawEntries = await getCollection('notes');
 const noteItems = await Promise.all(
   rawEntries.map(async (item) => {
@@ -57,19 +56,17 @@ const noteItems = await Promise.all(
   })
 );
 
+const activeIndex = noteItems.findIndex((item) => item.id === slug);
 const catSet = new Set<string>();
 noteItems.forEach((item) => { if (item?.category) catSet.add(item.category); });
 const categories = ['全部', ...Array.from(catSet)];
 
-// 4. 动态构建该单页专属的 SEO Title 与 Description
-const noteData = entry.data || {};
+const noteData: any = entry.data || {};
 const cleanBody = extractCleanText(entry.body || '');
 
-// 🌟 Title 处理：优先 title -> quote -> slug 兜底
 const displayTitle = noteData.title || noteData.quote || slug;
 const pageTitle = `${displayTitle} | Notes - ${SITE_CONFIG.title}`;
 
-// 🌟 Quote 与 Description 融合处理
 let pageDesc = '';
 if (noteData.quote) {
   const authorSuffix = noteData.author ? ` —— ${noteData.author}` : '';
@@ -78,35 +75,62 @@ if (noteData.quote) {
   pageDesc = noteData.description || noteData.subtitle || cleanBody || NOTES_CONFIG.subtitle;
 }
 
-// 限制 Meta Description 在 160 个字符以内（搜索引擎最佳展示长度）
 if (pageDesc.length > 160) {
   pageDesc = pageDesc.slice(0, 157) + '...';
 }
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://example.com';
+const noteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: noteData.quote ? `“${noteData.quote}” — 《${displayTitle}》` : displayTitle,
+  description: pageDesc,
+  url: `${siteOrigin}/notes/${encodeURIComponent(String(slug))}`,
+  inLanguage: 'zh-CN',
+  articleSection: noteData.category || '语阁',
+  author: { '@type': 'Person', name: noteData.author || SITE_CONFIG.logo || 'Quasar' },
+  publisher: { '@type': 'Organization', name: SITE_CONFIG.title },
+};
 ---
 
-<BaseLayout 
-  title={pageTitle} 
+<BaseLayout
+  type="article"
+  title={pageTitle}
   description={pageDesc}
+  jsonLd={noteJsonLd}
 >
+  <Fragment slot="head">
+    <link rel="preload" as="style" href={serifFontHref} onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link rel="stylesheet" href={serifFontHref} /></noscript>
+  </Fragment>
+
   <notes-widget class="notes-viewport" data-active-slug={slug}>
-    <div class="notes-container" id="notes-container">
-      
-      <NotesHeader 
-        tagline={NOTES_CONFIG.tagline} 
-        title={NOTES_CONFIG.title} 
-        subtitle={NOTES_CONFIG.subtitle} 
+    <div class={`notes-container ${activeIndex >= 0 ? 'is-focus-mode' : ''}`.trim()} id="notes-container">
+      <NotesHeader
+        tagline={NOTES_CONFIG.tagline}
+        title={NOTES_CONFIG.title}
+        subtitle={NOTES_CONFIG.subtitle}
       />
+
+      <FeaturedQuote initialItem={noteItems[0] || null} />
 
       <CategoryFilter categories={categories} />
 
-      <main class="notes-list" id="notes-list">
-        {noteItems.map((item, index) => (
-          <NoteItem item={item} index={index} />
-        ))}
-      </main>
-
+      <section class="notes-list" id="notes-list" aria-label="语阁列表">
+        {noteItems.map((item, index) => {
+          const focusState =
+            activeIndex < 0
+              ? ''
+              : index === activeIndex
+                ? 'focused'
+                : index < activeIndex
+                  ? 'hide-up'
+                  : 'hide-down';
+          return <NoteItem item={item} index={index} focusState={focusState} />;
+        })}
+      </section>
     </div>
   </notes-widget>
 </BaseLayout>
 
-<script src="../../assets/scripts/notes-widget.js"></script>
+<script src="../../islands/notes/widget.js"></script>

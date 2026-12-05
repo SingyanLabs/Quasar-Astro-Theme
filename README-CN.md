@@ -4,166 +4,86 @@
 <div align="left">
 <img src="./.source/Quasar-logo.svg" height="220" alt="Quasar Logo" />
 
-# 🌌 Quasar - A cosmic-inspired Astro theme
+# 🌌 Quasar v2.0 RC - A cosmic-inspired Astro theme
 
 > 一款灵感源自宇宙的 Astro 主题，以地球的稳定性为基础。设计简洁、性能卓越，为流畅地书写博客而生。
-> 基于 Astro v7 构建，抛弃臃肿的运行时框架，依靠纯原生 CSS + Vanilla JS 引擎驱动，实现毫秒级响应与丝滑微交互。
+>
+> 基于 Astro v7 构建，采用**同构就近孤岛架构（Co-located Islands Architecture）**、静态优先路由、零依赖全局 PWA 离线支持、原生 LaTeX 数学公式、内置 CC0 无版权示例音乐与电影级视图过渡。
 
+![Version](https://img.shields.io/badge/Version-2.0_RC-015EFB?style=for-the-badge)
 ![Astro](https://img.shields.io/badge/Astro-v7-FF5D01?style=for-the-badge&logo=astro&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Ready-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![CSS3](https://img.shields.io/badge/Pure_CSS-Animations-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-v24+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-Offline_Ready-015EFB?style=for-the-badge&logo=pwa&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-success?style=for-the-badge)
 
-## ✨ 设计哲学 (Philosophy)
+## 📚 完整文档中心
 
-Quasar 不仅仅是一个博客，它是你的「数字分身」。
-项目采用 Astro 孤岛架构（Islands Architecture），将前端性能压榨到极致。完全依靠精密的 CSS `@keyframes` 动画与无阻塞的原生 JavaScript (`Vanilla JS`)，在保证极佳 SEO 的同时，提供了沉浸式的深浅色无缝切换、毛玻璃视差、以及类似 Native App 般的视图过渡（View Transitions）。
+全部主题说明文档已直接整合在 `src/content/posts/` 目录下，克隆运行后即可在博客的「文章（`/posts`）」频道直接阅读并体验实时排版与 LaTeX 公式渲染：
+
+| 内置说明文章 | 内容说明 |
+| :--- | :--- |
+| [🧩 01 · 全站板块与交互模块导览](./src/content/posts/01-welcome-to-quasar.md) | 全站 11 大板块与交互孤岛详细说明（开屏、3D 地球、文章、语阁、时刻、相册、音乐、友链、右键菜单、PWA） |
+| [🏗️ 02 · 孤岛架构与 Lighthouse 满分实践](./src/content/posts/02-architecture-and-performance.md) | 同构就近孤岛架构、`island-scheduler.js` 生命周期、代码分包策略与首屏零阻塞优化原理 |
+| [⚙️ 03 · 站点配置手册（src/config.ts）](./src/content/posts/03-configuration-guide.md) | `src/config.ts` 全量配置字段说明、频道裁剪、地球坐标与主题色定制 |
+| [✍️ 04 · 内容创作、LaTeX 公式与无版权音乐](./src/content/posts/04-content-and-latex-guide.md) | 五大 Content Collections 规范、可实时渲染的 KaTeX 数学公式演示与 CC0 音乐/LRC 替换教程 |
+| [🚀 05 · 多平台部署指南](./src/content/posts/05-multi-platform-deployment.md) | 平台无关部署说明：Node.js 自托管、Vercel、Netlify、Cloudflare Pages 与纯静态托管适配步骤 |
+
+## ✨ 2.0 RC 更新亮点
+
+* ⚡ **桌面端 Lighthouse 满分性能**：重构为同构就近孤岛架构，拆离 GSAP 插件与 Three.js 按需加载、消除顶栏首屏强制重排、灯箱与右键菜单样式按需注入、中英文字体分离延迟加载。
+* 🪐 **零黑球闪现的 3D 生态地球**：内置程序化深海蓝星着色器底纹，从第 1 帧即呈现通透蔚蓝星球并平滑过渡至 NASA 实景贴图；支持移动端自适应视距与 60fps 流畅低性能模式。
+* 📐 **文章页原生 LaTeX 数学公式**：通过 Astro 7 官方 `unified` 管道集成 `remark-math` + `rehype-katex`，文章页按需异步加载 KaTeX 样式，完整适配深浅双模式与移动端横向滚动。
+* 🎵 **内置 CC0 无版权示例音乐**：移除全部版权曲目，预置 3 首原创 CC0 无版权环境纯音乐（`public/music/`）、极简宇宙矢量封面与同步 LRC 歌词，克隆即享完整播放体验。
+* 🔌 **平台无关、去厂商绑定**：移除特定平台配置依赖，默认内置标准 `@astrojs/node` 独立适配器，可在任意平台自由部署。
 
 ## 📸 截图预览 (Screenshots)
 
 <img src="./.source/Screenshot-desktop.png" height="320" alt="Quasar Screenshot Desktop" />
 <img src="./.source/Screenshot-mobile.png" height="320" alt="Quasar Screenshot Mobile" />
 
-📢 **Demo**: [Quasar Official](https://demo.singyan.top/) | [Singyan Blog](https://singyan.top/)
+📢 **在线预览**: [Quasar Official](https://demo.singyan.top/)
 
 ## 🚀 核心功能图鉴 (Core Features)
 
-Quasar 拆分了多个高度自治且富有表现力的频道模块：
+* 🎬 **主题专属 `Quasar` 开屏动画（`src/islands/intro/`）**：标志性蓝色方块在 `Quasar` 字标上完成三段弹性抛物线跃迁，随后从中心扩张为全屏蓝幕并与 3D 地球推镜无缝衔接。
+* 🪐 **动态 3D 生态地球 & 互动主页（`src/islands/earth/`、`src/islands/widgets/`）**：实时太阳晨昏线、三波段瑞利散射、行星风带流动云层、NASA EONET v3 遥测（`/earth-telemetry.json`）、环形山月球、天文轨道环、星座星图与深浅双境穹顶，搭配可磁吸拖拽的天气、语录与工作室毛玻璃挂件。
+* 📝 **深度长文 & 星空语阁（`src/islands/posts/`、`src/islands/notes/`）**：类型安全 Markdown + LaTeX 数学公式、按需检索索引（`/search-index.json`）、RSS（`/rss.xml`）与 JSON-LD；语阁支持 Fisher-Yates 随机洗牌、「此刻一语」随机抽签、FLIP 展开专注阅读与独立 `/notes/[slug]` 路由。
+* 📸 **相册系统 & 零闪烁灯箱（`src/islands/albums/`、`src/islands/lightbox/`）**：瀑布流排版、单连接 IndexedDB 缓存、WebP 缩略图与视频流解析；灯箱支持离屏预解码无闪烁高清替换、EXIF 相机信息及「画圈 → 打钩」高清就绪提示。
+* 💭 **瞬间动态（`src/islands/moments/`）**：类朋友圈时间线记录流，支持年月筛选、互动点赞、移动端双视图切换及独立 `/moments/[slug]` 单页。
+* 🎵 **沉浸跨页音乐室（`src/islands/music/`）**：跨页持久化原生音频引擎（`window.__QUASAR_AUDIO_PLAYER__`），支持 LRC 同步歌词、动态封面氛围背景，并与顶栏迷你播放器及全局右键菜单实时同步。
+* 🤝 **极简友链、Relay 中转 & 液态毛玻璃右键菜单（`src/islands/friends/`、`src/islands/context-menu/`）**：极简友链卡片与一键复制 JSON、带迷你地球的外链安全守卫弹窗、多星归结 `/relay` 跃迁页与全局液态毛玻璃右键菜单。
+* 🛰️ **全局 PWA、离线拾星小游戏 & 抗压异常页**：零外部依赖 PWA（`manifest.json`、`sw.js`）、60fps 离线「引力拾星」Canvas 小游戏（含 36 扇区自动避障 AI）、`/404` 与零依赖单文件 `/403`。
 
-* 📝 **深度长文 (Posts) & 灵感随记 (Notes)**
-  * 基于 `Content Collections` 实现 100% 类型安全的 Markdown 渲染。
-  * **Notes:** 采用纯 CSS 驱动的原位展开与分类检索机制，打造无界极简列表。
-* 📸 **摄影集 (Albums)**
-  * 集成 Google Photos API (`GooglePhotosFetcher.ts`) 获取云端图源。
-  * 精密的自适应瀑布流 (Masonry) 布局，内置 `LazyLoad` 与全局 `Lightbox` 画廊守护。
-* 💭 **瞬间动态 (Moments)**
-  * 类朋友圈/即刻的碎片化记录流，包含定制的侧边栏、点赞交互 (`MomentsLikeButton`) 与详情扩展卡片。
-* 🎵 **沉浸音乐室 (Music)**
-  * 完全自研的原生 JS 播放器引擎 (`music-engine.js`)。
-  * 具备动态背景视觉 (`MusicBackground`)、双侧边栏控制面板。
-* 🪐 **互动主页 & 小组件生态 (Widgets)**
-  * 首页搭载 3D 地球仪 (`Earth.astro`) 与视差欢迎辞 (`IntroWord.astro`)。
-  * 内置多功能模块栈：天气观测 (`WeatherWidget`)、工作台状态 (`StudioWidget`)、名言展示 (`QuoteWidget`)。
-* 🤝 **星系跃迁网络 (Friends & Relay)**
-  * 基于 `GentleModal` 的优雅拦截弹窗。
-  * 友链卡片、站点信息面板与高阶随机跳转网关 (`relay.js`) 结合，构筑个人站长互联星系。
-* 🛠️ **内部生成器引擎 (Generators)**
-  * 自建内部工具链 (`pages/generator/`)，一键生成封面 SVG、Favicon、以及站点全套主题色系资源。
+## 🚀 快速开始 (Quick Start)
 
-## 📂 深度项目架构 (Architecture)
-
-严密、模块化、极客风的文件拓扑结构：
-
-```text
-Quasar/
-├── assets/                 # 核心静态资源引擎
-│   ├── scripts/            # Vanilla JS 引擎族 (music-engine, navbar-engine, intro-engine 等)
-│   └── styles/             # 按需加载的纯 CSS 动画与布局模块 (moments.css, notes.css 等)
-├── components/             # 高度解耦的组件库
-│   ├── about/              # 关于页雷达图、技术栈展台、悬浮 Dock
-│   ├── albums/             # 瀑布流视图与相册标头
-│   ├── common/             # 全局基建 (Lightbox 画廊, 视口懒加载, ExternalLinkGuard 外链守卫)
-│   ├── friends/            # 友链网络与 Gentle 模态框
-│   ├── head/               # <head> 层级注入 (无闪主题同步 ThemePerfInit)
-│   ├── moments/            # 瞬间动态卡片、点赞与时间线侧栏
-│   ├── music/              # 全定制音乐播放器面板界面
-│   ├── navbar/             # 全局模糊检索与顶部交互中心
-│   ├── notes/              # 纯 CSS 随记列表过滤器
-│   ├── posts/              # 博客文章视图
-│   ├── services/           # 外部接口聚合 (GooglePhotosFetcher)
-│   └── widgets/            # 首页模块化小部件 (天气、工作室等)
-├── content/                # Content Collections 数据枢纽 (Markdown)
-│   ├── albums/ & friends/ 
-│   ├── moments/ & music/ 
-│   ├── notes/ & posts/     # 你的所有文字与数据源均存放于此
-│   └── Empty.md            # 占位符结构
-├── layouts/                # 站点核心骨架 (BaseLayout.astro)
-├── pages/                  # 物理路由分发
-│   ├── api/                # Serverless 接口 (如 albums.ts 数据拉取)
-│   ├── generator/          # 仅本地/开发环境使用的资源生成器
-│   ├── posts/              # 动态博文路由 ([...slug].astro)
-│   └── index, about, music, moments, friends, notes... # 主频道入口
-├── utils/                  # 通用函数链 (剪贴板 clipboard, 视区侦测 visibilityGuard 等)
-├── config.ts               # 全局变量、模块开关与基础信息配置
-└── content.config.ts       # Astro Content 类型结构安全定义
-```
-
-## 🚀 部署与使用 (Getting Started)
-
-Node.js 环境要求：`v24` 或更高版本。推荐使用 `pnpm` 获得更快的依赖安装体验。
-
-**1. 克隆数字星系**
+Node.js 环境要求：`v24` 或更高版本，推荐使用 `pnpm`。
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/Quasar.git
-cd Quasar
-```
-
-**2. 安装依赖引擎**
-
-```bash
-# 推荐使用 pnpm
+git clone https://github.com/SingyanLabs/Quasar-Astro-Theme.git
+cd Quasar-Astro-Theme
 pnpm install
-
-# 或使用 npm
-npm install
-```
-
-**3. 启动本地开发舱**
-
-```bash
-# 使用 pnpm
 pnpm dev
-
-# 或使用 npm
-npm run dev
-
-# 终端就绪后，访问 http://localhost:4321/
+# 启动后访问 http://localhost:4321/
 ```
 
-**4. 构建生产固件**
+构建生产版本并本地预览：
 
 ```bash
-# 使用 pnpm
 pnpm build
-
-# 或使用 npm
-npm run build
+pnpm preview
 ```
-
-## ✍️ 数据源与创作 (Content Management)
-
-Quasar 的数据高度分离，不依赖任何外部 CMS 数据库。所有的内容通过 `src/content/` 下的 Markdown 文件管理：
-
-* **发布文章：** 在 `content/posts/` 目录下创建 Markdown，配置 frontmatter。
-* **发送动态：** 在 `content/moments/` 写入你的灵感片段。
-* **更新友链：** 编辑 `content/friends/` 数据。
-* **添加音乐：** 补全 `content/music/` 下的单曲信息。
-
-*项目已深度集成 TypeScript 校验，Frontmatter 格式如有遗漏会在编译期直接预警，保障数据绝对安全。*
-
-## ⚙️ 核心配置 (Configuration)
-
-无需深入代码深渊，站点的 80% 个性化均可通过修改根目录的 `config.ts` 解决。包括：
-
-* 站点名称、SEO 描述
-* 顶部导航栏路由与 Icon
-* 各子页面（音乐、博客、动态）的专属文案与开关
-* 社交网络直达链接
 
 ## 📜 许可证 (License)
 
-本项目采用 [MIT License](https://mit-license.org/) 开源协议。
-允许自由二次开发与分发，惟请保留原仓库的版权声明。
+本项目采用 [MIT License](https://mit-license.org/) 开源协议。允许自由二次开发与分发，请保留原仓库版权声明。
 
 ---
 
 <div align="center">
 
-*由 [SingyanLabs](https://github.com/singyanlabs) 倾❤️打造, Google Gemini 强力驱动.*
+*由 [SingyanLabs](https://github.com/singyanlabs) 倾❤️打造，Google Gemini 强力驱动。*
 
 **✨ 若本主题对您有所裨益，还请不吝点亮一枚 ⭐ Star！ ✨**
 
 </div>
-
-

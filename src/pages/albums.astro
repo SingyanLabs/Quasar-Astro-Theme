@@ -1,24 +1,24 @@
 ---
-// src/pages/albums.astro
-export const prerender = false;
+export const prerender = true;
 import { SITE_CONFIG, ALBUMS_CONFIG } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import AlbumsHeader from '../components/albums/AlbumsHeader.astro';
-import AlbumsMasonry from '../components/albums/AlbumsMasonry.astro';
+import AlbumsHeader from '../islands/albums/Header.astro';
+import AlbumsMasonry from '../islands/albums/Masonry.astro';
 ---
 
-<BaseLayout 
+<BaseLayout
   title={`${ALBUMS_CONFIG.nav} | ${SITE_CONFIG.title}`}
   description={`${ALBUMS_CONFIG.title}\n${ALBUMS_CONFIG.subtitle}`}
 >
+  <link slot="head" rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin />
   <div class="gallery-viewport" define:vars={{ themeColor: SITE_CONFIG.themeColor }}>
     <AlbumsHeader />
     <AlbumsMasonry />
   </div>
 </BaseLayout>
 
-<script src="../assets/scripts/albums.js"></script>
+<script src="../islands/albums/engine.js"></script>
 
 <style is:global id="albums-style">
-  @import "../assets/styles/albums.css";
+  @import "../islands/albums/style.css";
 </style>

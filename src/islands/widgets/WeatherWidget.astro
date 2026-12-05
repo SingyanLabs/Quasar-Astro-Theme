@@ -1,0 +1,291 @@
+---
+import { SITE_CONFIG } from '../../config.ts';
+
+const greetingsConfig = {
+  morning: '早上好 ☀️',
+  afternoon: '下午好 🌤️',
+  evening: '晚上好 🌙',
+  night: '夜深了 🌌',
+  ...((SITE_CONFIG as any).greetings || {}),
+};
+---
+<div class="glass-widget weather-card" id="weather-widget-island" data-greetings={JSON.stringify(greetingsConfig)}>
+  <div class="widget-header">
+    <span class="greeting-text" id="widget-greeting">你好</span>
+    <span class="live-clock" id="widget-clock">00:00:00 <span class="ampm">AM</span></span>
+  </div>
+
+  <div class="widget-divider"></div>
+
+  <div class="widget-weather-body">
+    <div class="weather-left">
+      <div class="location-row">
+        <span class="location-name" id="widget-location">正在定位...</span>
+        <button type="button" id="relocate-btn" class="relocate-btn" title="重新定位" aria-label="重新定位当前天气">
+          <svg viewBox="0 0 24 24" class="loc-icon" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 4 4a4 4 0 0 0-4-4zm0 6a2 2 0 1 1 2-2a2 2 0 0 1-2 2zm0-12a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z"/></svg>
+        </button>
+      </div>
+      <span class="weather-desc" id="widget-weather-desc">等待数据同步...</span>
+    </div>
+    <div class="temp-display" id="widget-temp">--°C</div>
+  </div>
+
+  <div class="hourly-forecast-stream" id="widget-hourly">
+    <div class="hourly-skeleton-row" aria-hidden="true">
+      <span class="quasar-skeleton sk-pill"></span>
+      <span class="quasar-skeleton sk-pill"></span>
+      <span class="quasar-skeleton sk-pill"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+
+  const weatherIconMap: Record<number, { icon: string; text: string }> = {
+    0: { icon: '☀️', text: '晴朗' }, 1: { icon: '🌤️', text: '晴间多云' }, 2: { icon: '⛅', text: '多云' }, 3: { icon: '☁️', text: '阴天' },
+    45: { icon: '🌫️', text: '有雾' }, 48: { icon: '🌫️', text: '浓雾' }, 51: { icon: '🌧️', text: '毛毛雨' }, 53: { icon: '🌧️', text: '小雨' },
+    55: { icon: '🌧️', text: '中雨' }, 61: { icon: '🌧️', text: '小雨' }, 63: { icon: '🌧️', text: '中雨' }, 65: { icon: '🌧️', text: '大雨' },
+    71: { icon: '❄️', text: '小雪' }, 73: { icon: '❄️', text: '中雪' }, 75: { icon: '❄️', text: '大雪' },
+    80: { icon: '🌧️', text: '阵雨' }, 81: { icon: '🌧️', text: '强阵雨' }, 82: { icon: '⛈️', text: '暴雨' }, 95: { icon: '⛈️', text: '雷阵雨' },
+  };
+
+  registerIsland('weather-widget', {
+    selector: '#weather-widget-island',
+    strategy: 'idle',
+    idleTimeout: 2200,
+    mount({ root, signal }) {
+      const card = root as HTMLElement;
+      let greetingsConfig = { morning: '早上好 ☀️', afternoon: '下午好 🌤️', evening: '晚上好 🌙', night: '夜深了 🌌' };
+      try {
+        greetingsConfig = JSON.parse(card.dataset.greetings || '{}');
+      } catch {}
+
+      const clockEl = document.getElementById('widget-clock');
+      const greetingEl = document.getElementById('widget-greeting');
+      const locationEl = document.getElementById('widget-location');
+      const descEl = document.getElementById('widget-weather-desc');
+      const tempEl = document.getElementById('widget-temp');
+      const hourlyContainer = document.getElementById('widget-hourly');
+      const relocateBtn = document.getElementById('relocate-btn');
+
+      const updateClock = () => {
+        const now = new Date();
+        const h24 = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, '0');
+        const s = String(now.getSeconds()).padStart(2, '0');
+        const ampm = h24 >= 12 ? 'PM' : 'AM';
+        const h12 = String(h24 % 12 || 12).padStart(2, '0');
+
+        if (clockEl) {
+          clockEl.innerHTML = `${h12}:${m}:${s} <span style="font-size:0.75em;opacity:0.8;margin-left:2px;">${ampm}</span>`;
+        }
+        if (greetingEl) {
+          let g = greetingsConfig.night;
+          if (h24 >= 5 && h24 < 12) g = greetingsConfig.morning;
+          else if (h24 >= 12 && h24 < 18) g = greetingsConfig.afternoon;
+          else if (h24 >= 18 && h24 < 23) g = greetingsConfig.evening;
+          greetingEl.innerText = g;
+        }
+      };
+
+      let clockTimer: number | null = null;
+      const startClock = () => {
+        if (clockTimer !== null || signal.aborted) return;
+        updateClock();
+        clockTimer = window.setInterval(updateClock, 1000);
+      };
+      const isMobileHiddenPanel = window.matchMedia('(max-width: 768px)').matches &&
+        !document.getElementById('home-right-panel')?.classList.contains('is-open');
+      if (!isMobileHiddenPanel) {
+        startClock();
+      } else {
+        document.getElementById('mobile-widget-toggle')?.addEventListener('click', startClock, { once: true, signal });
+      }
+
+      let weatherDataCache: any = null;
+
+      const renderHourly = () => {
+        if (!weatherDataCache || !hourlyContainer) return;
+        const data = weatherDataCache;
+        const now = new Date();
+        const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}`;
+        let currentIdx = data.hourly.time.findIndex((t: string) => t.startsWith(key));
+        if (currentIdx === -1) currentIdx = 0;
+
+        let html = '';
+        for (let i = 1; i <= 3; i++) {
+          const idx = currentIdx + i;
+          if (idx < data.hourly.time.length) {
+            const hInfo = weatherIconMap[data.hourly.weathercode[idx]] || { icon: '🌤️', text: '多雲' };
+            html += `
+              <div class="hourly-pill">
+                <span class="hourly-time">${data.hourly.time[idx].slice(11, 16)}</span>
+                <div class="hourly-cond"><span class="hourly-icon">${hInfo.icon}</span><span class="hourly-temp">${Math.round(data.hourly.temperature_2m[idx])}°</span></div>
+              </div>
+              ${i < 3 ? '<div class="hourly-pill-divider"></div>' : ''}
+            `;
+          }
+        }
+        hourlyContainer.innerHTML = html;
+      };
+
+      const showNoData = () => {
+        if (locationEl) locationEl.innerText = '未知位置';
+        if (descEl) descEl.innerText = '无法获取天气';
+        if (tempEl) tempEl.innerText = '--°C';
+        if (hourlyContainer) hourlyContainer.innerHTML = '<div class="no-data-tip">暂无天气预报数据</div>';
+      };
+
+      const fetchWeather = async (lat: number, lon: number, cityName = '') => {
+        if (signal.aborted) return;
+        try {
+          if (!cityName) {
+            try {
+              const geoRes = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`, { signal });
+              if (geoRes.ok) cityName = (await geoRes.json()).city || '本地';
+            } catch {
+              cityName = '本地';
+            }
+          }
+          if (signal.aborted) return;
+          if (locationEl) locationEl.innerText = cityName;
+
+          const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=temperature_2m,weathercode&forecast_days=2`, { signal });
+          if (!res.ok) throw new Error('API Error');
+          const data = await res.json();
+          if (signal.aborted) return;
+
+          const info = weatherIconMap[data.current_weather.weathercode] || { icon: '🌿', text: '宜出行' };
+          if (descEl) descEl.innerText = `${info.text} ${info.icon}`;
+          if (tempEl) tempEl.innerText = `${Math.round(data.current_weather.temperature)}°C`;
+          weatherDataCache = data;
+          renderHourly();
+        } catch {
+          if (!signal.aborted) showNoData();
+        }
+      };
+
+      const useIPLocation = async () => {
+        if (signal.aborted) return;
+        try {
+          const ipRes = await fetch('https://ipwho.is/', { signal });
+          if (!ipRes.ok) throw new Error();
+          const ipData = await ipRes.json();
+          if (!ipData.success) throw new Error();
+          await fetchWeather(ipData.latitude, ipData.longitude, ipData.city || ipData.region || '本地');
+        } catch {
+          if (!signal.aborted) showNoData();
+        }
+      };
+
+      const requestLocation = () => {
+        if (locationEl) locationEl.innerText = '正在定位...';
+        if ('geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => fetchWeather(pos.coords.latitude, pos.coords.longitude),
+            () => useIPLocation(),
+            { timeout: 4000, maximumAge: 60000 }
+          );
+        } else {
+          useIPLocation();
+        }
+      };
+
+      const introEl = document.getElementById('intro-container');
+      const isIntroActive = Boolean(
+        introEl &&
+        introEl.style.display !== 'none' &&
+        !(window as any)._introHasPlayed &&
+        !document.documentElement.classList.contains('perf-degraded')
+      );
+      let locStarted = false;
+      const startLocationOnce = () => {
+        if (locStarted || signal.aborted) return;
+        locStarted = true;
+        startClock();
+        requestLocation();
+      };
+      if (isMobileHiddenPanel) {
+        document.getElementById('mobile-widget-toggle')?.addEventListener('click', startLocationOnce, { once: true, signal });
+      } else if (isIntroActive) {
+        window.addEventListener('intro-complete', startLocationOnce, { once: true, signal });
+      } else {
+        startLocationOnce();
+      }
+      const hourlyTimer = window.setInterval(() => { if (weatherDataCache) renderHourly(); }, 60000);
+      const refreshTimer = window.setInterval(requestLocation, 1800000);
+
+      relocateBtn?.addEventListener('click', () => {
+        relocateBtn.classList.add('is-spinning');
+        requestLocation();
+        setTimeout(() => relocateBtn.classList.remove('is-spinning'), 1000);
+      }, { signal });
+
+      // 磁吸拖拽与 gsap/Draggable 仅在用户首次悬停或按压卡片时按需加载
+      let cleanupDrag: (() => void) | null = null;
+      let dragInitStarted = false;
+      const initDragOnDemand = () => {
+        if (dragInitStarted || signal.aborted) return;
+        dragInitStarted = true;
+        import('./magnetic-drag.js')
+          .then(({ attachMagneticDrag }) => attachMagneticDrag(card, 'weather-magnetic-canvas', signal))
+          .then((fn) => {
+            if (signal.aborted) fn();
+            else cleanupDrag = fn;
+          })
+          .catch(() => { dragInitStarted = false; });
+      };
+      card.addEventListener('pointerenter', initDragOnDemand, { once: true, passive: true, signal });
+      card.addEventListener('pointerdown', initDragOnDemand, { once: true, passive: true, signal });
+
+      return () => {
+        if (clockTimer !== null) clearInterval(clockTimer);
+        clearInterval(hourlyTimer);
+        clearInterval(refreshTimer);
+        cleanupDrag?.();
+      };
+    },
+  });
+</script>
+
+<style>
+  .weather-card { cursor: grab; touch-action: none; user-select: none; will-change: transform; position: relative; z-index: 1; min-height: 204px; }
+  .weather-card:active { cursor: grabbing; }
+  .widget-header { display: flex; justify-content: space-between; align-items: center; }
+  .greeting-text { font-size: 0.95rem; font-weight: 700; color: #ffffff; letter-spacing: 0.02em; }
+  .live-clock { display: flex; align-items: baseline; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.85rem; color: var(--themeColor, #015EFB) !important; background: rgba(255, 255, 255, 0.08); padding: 4px 10px; border-radius: 12px; letter-spacing: 0.05em; min-width: 108px; }
+  .widget-divider { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 16px 0; }
+  .widget-weather-body { display: flex; justify-content: space-between; align-items: center; min-height: 54px; }
+  .weather-left { display: flex; flex-direction: column; gap: 4px; }
+  .location-row { display: flex; align-items: center; gap: 6px; }
+  .location-name { font-size: 1.05rem; font-weight: 700; color: #ffffff; }
+  .relocate-btn { background: none; border: none; color: rgba(255, 255, 255, 0.45); cursor: pointer; padding: 3px; border-radius: 50%; transition: all 0.3s ease; z-index: 10; }
+  .relocate-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.12); }
+  .relocate-btn.is-spinning { animation: spin 0.8s linear infinite; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+  .loc-icon { width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; }
+  .weather-desc { font-size: 1.1rem; font-weight: 600; color: #ffffff; letter-spacing: 0.01em; }
+  .temp-display { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 2.1rem; font-weight: 900; color: #ffffff; letter-spacing: -0.02em; }
+  .hourly-forecast-stream { display: flex; align-items: center; justify-content: space-between; margin-top: 32px; padding-top: 6px; min-height: 46px; }
+  .hourly-skeleton-row { display: flex; gap: 10px; width: 100%; }
+  .sk-pill { flex: 1; height: 32px; }
+  .no-data-tip { font-size: 0.8rem; color: rgba(255, 255, 255, 0.4); width: 100%; text-align: center; }
+
+  :global(.hourly-pill) { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; }
+  :global(.hourly-time) { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-size: 0.8rem; font-weight: 500; color: rgba(255, 255, 255, 0.5); }
+  :global(.hourly-cond) { display: flex; align-items: center; gap: 2px; }
+  :global(.hourly-icon) { font-size: 0.8rem; }
+  :global(.hourly-temp) { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-size: 0.8rem; font-weight: 600; color: #cccccc; }
+  :global(.hourly-pill-divider) { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.1); }
+
+  :global(html.light-mode) .live-clock { background: rgba(0, 0, 0, 0.06) !important; color: var(--themeColor, #015EFB) !important; }
+  :global(html.light-mode) .greeting-text, :global(html.light-mode) .location-name, :global(html.light-mode) .temp-display, :global(html.light-mode) .weather-desc { color: #1d1d1f !important; }
+  :global(html.light-mode) .no-data-tip { color: rgba(0, 0, 0, 0.55) !important; font-weight: 600 !important; }
+  :global(html.light-mode) .widget-divider { background: rgba(0, 0, 0, 0.08) !important; }
+  :global(html.light-mode) .relocate-btn { color: rgba(0, 0, 0, 0.6) !important; }
+  :global(html.light-mode) .relocate-btn:hover { color: #1d1d1f !important; background: rgba(0, 0, 0, 0.08) !important; }
+  :global(html.light-mode) :global(.hourly-time) { color: rgba(0, 0, 0, 0.55) !important; font-weight: 300 !important; }
+  :global(html.light-mode) :global(.hourly-temp) { color: #1d1d1f !important; font-weight: 700 !important; }
+  :global(html.light-mode) :global(.hourly-pill-divider) { background: rgba(0, 0, 0, 0.12) !important; }
+</style>

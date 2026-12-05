@@ -4,159 +4,75 @@
 <div align="left">
 <img src="./.source/Quasar-logo.svg" height="220" alt="Quasar Logo" />
 
-# 🌌 Quasar - A cosmic-inspired Astro theme
+# 🌌 Quasar v2.0 RC - A cosmic-inspired Astro theme
 
 > A cosmic-inspired Astro theme grounded in Earth-like stability. Clean, performant, and crafted for a seamless blogging experience.
-> 
-> Built on Astro v7 without heavy runtime frameworks, powered entirely by pure CSS and Vanilla JS to deliver sub-millisecond response times and silky-smooth micro-interactions.
+>
+> Built on Astro v7 with a co-located **Islands Architecture**, static-first SSG routing, zero-dependency PWA offline support, built-in LaTeX math, CC0 royalty-free demo music, and silky View Transitions.
 
-## ✨ Philosophy
+![Version](https://img.shields.io/badge/Version-2.0_RC-015EFB?style=for-the-badge)
+![Astro](https://img.shields.io/badge/Astro-v7-FF5D01?style=for-the-badge&logo=astro&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Ready-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-v24+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-Offline_Ready-015EFB?style=for-the-badge&logo=pwa&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-success?style=for-the-badge)
 
-Quasar is more than just a blog—it's your digital alter ego.
+## 📚 Documentation
 
-Leveraging Astro's Islands Architecture, Quasar squeezes every drop of frontend performance. Powered by meticulously crafted CSS `@keyframes` animations and non-blocking Vanilla JavaScript, it delivers exceptional SEO alongside an immersive seamless dark/light mode toggle, frosted glass parallax effects, and native-app-like View Transitions.
+All theme documentation is integrated directly as starter posts under `src/content/posts/`, so you can read them both in GitHub and live inside `/posts`:
+
+| Built-in Doc Post | What You'll Learn |
+| :--- | :--- |
+| [🧩 01 · Modules & Features](./src/content/posts/01-welcome-to-quasar.md) | Deep dive into all 11 sections & interactive islands (Intro, 3D Earth, Posts, Notes, Moments, Albums, Music, Friends, Context Menu, PWA) |
+| [🏗️ 02 · Architecture & Performance](./src/content/posts/02-architecture-and-performance.md) | Co-located Islands Architecture, `island-scheduler.js` lifecycle, chunk splitting & Lighthouse 100 optimizations |
+| [⚙️ 03 · Configuration Guide](./src/content/posts/03-configuration-guide.md) | Field-by-field reference for `src/config.ts`, navigation customization, Earth coordinates & theme color |
+| [✍️ 04 · Content & LaTeX Guide](./src/content/posts/04-content-and-latex-guide.md) | Frontmatter schemas for all 5 Content Collections, live KaTeX math showcase & CC0 music/LRC format |
+| [🚀 05 · Multi-Platform Deployment](./src/content/posts/05-multi-platform-deployment.md) | Platform-agnostic deployment for Node.js, Vercel, Netlify, Cloudflare Pages & pure static hosting |
+
+## ✨ What's New in 2.0 RC
+
+* ⚡ **Desktop 100 Lighthouse Performance**: Deferred Three.js & split GSAP plugin chunking, zero-reflow navbar mount, lazy-loaded Lightbox & ContextMenu stylesheets, and split Latin/CJK Google Fonts loading.
+* 🪐 **Zero-Black-Flash 3D Earth**: Procedural sapphire-planet shader fallback renders immediately from frame 1 and crossfades smoothly into NASA Blue Marble textures, with responsive mobile framing and 60fps degraded-mode animations.
+* 📐 **Native LaTeX Math**: Built-in `remark-math` + `rehype-katex` via Astro 7's `unified` Markdown pipeline with async KaTeX CSS on article pages and horizontal scroll on mobile.
+* 🎵 **CC0 Royalty-Free Demo Music**: Ships with 3 original CC0 public-domain ambient tracks (`public/music/`), minimalist cosmic SVG covers, and synchronized `.lrc` lyrics out of the box.
+* 🔌 **Platform-Agnostic Defaults**: Decoupled from vendor lock-in—ships with `@astrojs/node` standalone adapter by default and clean swap instructions for any host.
 
 ## 📸 Screenshots
 
 <img src="./.source/Screenshot-desktop.png" height="320" alt="Quasar Screenshot Desktop" />
 <img src="./.source/Screenshot-mobile.png" height="320" alt="Quasar Screenshot Mobile" />
 
-📢 **Demo**: [Quasar Official](https://demo.singyan.top/) | [Singyan Blog](https://singyan.top/)
+📢 **Demo**: [Quasar Official](https://demo.singyan.top/)
 
 ## 🚀 Core Features
 
-Quasar is built with multiple highly autonomous, expressive channel modules:
+* 🎬 **Signature `Quasar` Parabolic Intro (`src/islands/intro/`)**: Elastic 3-bounce blue dot animation across the `Quasar` wordmark that expands into a full-screen portal synced with the 3D Earth entrance.
+* 🪐 **Living 3D Earth & Interactive Home (`src/islands/earth/`, `src/islands/widgets/`)**: Real-time solar terminator, Rayleigh scattering, trade-wind clouds, NASA EONET v3 telemetry (`/earth-telemetry.json`), cratered Moon, orbital rings, constellations, plus draggable Weather, Quote, and Studio glass widgets.
+* 📝 **Long-form Posts & Starry Notes (`src/islands/posts/`, `src/islands/notes/`)**: Type-safe Markdown + LaTeX math, lazy search index (`/search-index.json`), RSS (`/rss.xml`), JSON-LD structured data, Fisher-Yates shuffled Notes salon with FLIP reading folio and `/notes/[slug]` SEO routes.
+* 📸 **Accelerated Photo Albums & Zero-Flash Lightbox (`src/islands/albums/`, `src/islands/lightbox/`)**: Masonry gallery with IndexedDB caching, WebP thumbnails, instant Lightbox with pre-decoded HD crossfade, EXIF metadata, and animated draw-circle → checkmark readiness badge.
+* 💭 **Moments (`src/islands/moments/`)**: Timeline microblogging feed with year/month filtering, interactive likes, adaptive mobile view switching, and `/moments/[slug]` pages.
+* 🎵 **Immersive Cross-Page Music Room (`src/islands/music/`)**: Persistent Vanilla JS audio engine (`window.__QUASAR_AUDIO_PLAYER__`) with synced LRC lyrics, dynamic backdrop, navbar mini-controls, and context-menu playback shortcuts.
+* 🤝 **Friends, Multi-Star Relay & Liquid Glass Context Menu (`src/islands/friends/`, `src/islands/context-menu/`)**: Minimalist friend cards with one-click JSON copy, `ExternalLinkGuard` with mini Earth, `/relay` warp gateway, and global custom right-click menu.
+* 🛰️ **Zero-Dependency PWA, Offline Mini-Game & Hardened Error Pages**: Installable PWA (`manifest.json`, `sw.js`), 60fps **Orbital Drift** offline Canvas mini-game with 36-sector Auto-Pilot AI, `/404`, and standalone zero-dependency `/403`.
 
-* 📝 **Long-form Posts & Notes**
-  * 100% type-safe Markdown rendering backed by Astro `Content Collections`.
-  * **Notes:** Features a pure CSS-driven inline expansion and tag filtering system for a seamless, minimalist list layout.
-* 📸 **Photo Albums**
-  * Integrated Google Photos API (`GooglePhotosFetcher.ts`) for fetching cloud media.
-  * A refined adaptive masonry layout with built-in `LazyLoad` and a global `Lightbox` gallery viewer.
-* 💭 **Moments**
-  * A Twitter/Moments-style microblogging feed with a custom sidebar, interactive likes (`MomentsLikeButton`), and expandable detail cards.
-* 🎵 **Immersive Music Room**
-  * A fully custom Vanilla JS audio player engine (`music-engine.js`).
-  * Includes dynamic visualizer backgrounds (`MusicBackground`) and dual sidebar control panels.
-* 🪐 **Interactive Home & Widget Ecosystem**
-  * Homepage features an interactive 3D Globe (`Earth.astro`) and parallax hero text (`IntroWord.astro`).
-  * Built-in widget suite: Weather (`WeatherWidget`), Studio Status (`StudioWidget`), and Quotes (`QuoteWidget`).
-* 🤝 **Friends & Inter-site Relay**
-  * Elegant modal dialogs powered by `GentleModal`.
-  * Combines friend cards, site info panels, and a random inter-site jump gateway (`relay.js`) to build an interconnected web galaxy.
-* 🛠️ **Internal Generator Suite**
-  * Custom internal toolchain (`pages/generator/`) for one-click generation of SVG covers, favicons, and complete site color themes.
+## 🚀 Quick Start
 
-## 📂 Architecture
+Requires Node.js `v24` or higher (`pnpm` recommended).
 
-A modular, well-structured, and geek-friendly directory layout:
-
-Plaintext
-
-```
-Quasar/
-├── assets/                 # Core static asset engine
-│   ├── scripts/            # Vanilla JS engine suite (music-engine, navbar-engine, intro-engine, etc.)
-│   └── styles/             # On-demand CSS animation and layout modules (moments.css, notes.css, etc.)
-├── components/             # Highly decoupled UI component library
-│   ├── about/              # About page radar chart, tech stack showcase, floating Dock
-│   ├── albums/             # Masonry gallery view and album headers
-│   ├── common/             # Global infrastructure (Lightbox gallery, LazyLoad, ExternalLinkGuard)
-│   ├── friends/            # Friend network and Gentle modal dialogs
-│   ├── head/               # <head> injection (flash-free theme sync ThemePerfInit)
-│   ├── moments/            # Moment cards, like button, and timeline sidebar
-│   ├── music/              # Custom music player interface panels
-│   ├── navbar/             # Global fuzzy search and top navigation hub
-│   ├── notes/              # Pure CSS note list filter
-│   ├── posts/              # Blog post views
-│   ├── services/           # External API integrations (GooglePhotosFetcher)
-│   └── widgets/            # Modular homepage widgets (Weather, Studio, etc.)
-├── content/                # Content Collections data hub (Markdown)
-│   ├── albums/ & friends/  
-│   ├── moments/ & music/   
-│   ├── notes/ & posts/     # Your articles and data source live here
-│   └── Empty.md            # Structure placeholder
-├── layouts/                # Core site layout frame (BaseLayout.astro)
-├── pages/                  # File-based routing
-│   ├── api/                # Serverless endpoints (e.g., albums.ts data fetching)
-│   ├── generator/          # Local/Dev-only asset generator tools
-│   ├── posts/              # Dynamic post route ([...slug].astro)
-│   └── index, about, music, moments, friends, notes... # Main channel entries
-├── utils/                  # Utility functions (clipboard, visibilityGuard, etc.)
-├── config.ts               # Global variables, feature toggles, and base configuration
-└── content.config.ts       # Astro Content Collections type definitions
-```
-
-## 🚀 Getting Started
-
-Requires Node.js `v24` or higher. `pnpm` is recommended for faster dependency management.
-
-**1. Clone the repository**
-
-Bash
-
-```
-git clone https://github.com/<your-username>/Quasar.git
-cd Quasar
-```
-
-**2. Install dependencies**
-
-Bash
-
-```
-# Recommended
+```bash
+git clone https://github.com/SingyanLabs/Quasar-Astro-Theme.git
+cd Quasar-Astro-Theme
 pnpm install
-
-# Or using npm
-npm install
-```
-
-**3. Start local development server**
-
-Bash
-
-```
-# Using pnpm
 pnpm dev
-
-# Or using npm
-npm run dev
-
-# Open http://localhost:4321/ in your browser
+# Open http://localhost:4321/
 ```
 
-**4. Build for production**
+Build and preview production locally:
 
-Bash
-
-```
-# Using pnpm
+```bash
 pnpm build
-
-# Or using npm
-npm run build
+pnpm preview
 ```
-
-## ✍️ Content Management
-
-Quasar separates content from code and requires no external CMS or database. All content is managed via Markdown files inside `src/content/`:
-
-* **Posts:** Create Markdown files inside `content/posts/` and set frontmatter metadata.
-* **Moments:** Write microblog entries in `content/moments/`.
-* **Friends:** Edit friend link entries in `content/friends/`.
-* **Music:** Add track info in `content/music/`.
-
-*Fully integrated with TypeScript validation—missing or invalid frontmatter fields trigger build-time warnings to keep data completely safe.*
-
-## ⚙️ Configuration
-
-No need to dig deep into the codebase; 80% of site customization can be done directly via `config.ts` in the root directory, including:
-
-* Site name and SEO metadata
-* Navigation bar links and icons
-* Sub-page (Music, Blog, Moments) copy and feature toggles
-* Social media profile links
 
 ## 📜 License
 
@@ -166,9 +82,8 @@ Licensed under the [MIT License](https://mit-license.org/). Feel free to modify 
 
 <div align="center">
 
-*Architected with ❤️ by [SingyanLabs](https://github.com/singyanlabs) , powered by Google Gemini.*
+*Architected with ❤️ by [SingyanLabs](https://github.com/singyanlabs), powered by Google Gemini.*
 
 **✨ If this theme helps you, please give us a ⭐ Star! ✨**
 
 </div>
-
