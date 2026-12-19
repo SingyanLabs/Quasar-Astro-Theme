@@ -6,7 +6,6 @@ dist/
 !.env.example
 .pnpm-debug.log*
 .vscode/
-pnpm-workspace.yaml
 pnpm-lock.yaml
 .quasar-cache/
 lib/bs/

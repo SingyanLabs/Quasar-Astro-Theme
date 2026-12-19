@@ -54,7 +54,7 @@ const pageTitle = activeMeta ? `${activeMeta.title} · Admin · ${bootState.site
             </button>
             <h2 id="view-title" class="topbar-title">{activeMeta?.title || "概览与系统"}</h2>
             {bootState.demoReadOnly && (
-              <span class="demo-readonly-pill mono" title="演示模式：仅支持只读浏览，所有保存与修改操作均会被故意拦截">DEMO · READ-ONLY</span>
+              <span class="demo-readonly-pill mono" title="演示模式：当前为只读体验环境，暂不支持保存或修改">DEMO · READ-ONLY</span>
             )}
           </div>
           <div class="topbar-right">

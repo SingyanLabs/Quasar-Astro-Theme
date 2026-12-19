@@ -39,7 +39,7 @@ const { bootState, hasPasskey, hasSecurityKey, hasAnyPasswordless } = Astro.prop
           {bootState.demoReadOnly && (
             <div class="demo-readonly-notice mono" role="note">
               <span>DEMO READ-ONLY</span>
-              <span>默认密码 <strong>admin</strong> · 仅浏览，保存将故意失败</span>
+              <span>默认密码 <strong>admin</strong> · 只读体验模式，暂不支持保存更改</span>
             </div>
           )}
 

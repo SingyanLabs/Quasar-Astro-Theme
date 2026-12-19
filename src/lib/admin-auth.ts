@@ -14,7 +14,7 @@ import * as AdminGuard from '../rescript/AdminGuard.res.mjs';
 
 export const ADMIN_COOKIE_NAME = 'quasar_admin_session';
 export const ADMIN_HOST_COOKIE_NAME = `__Host-${ADMIN_COOKIE_NAME}`;
-export const DEMO_READONLY_ERROR_MSG = '当前为只读演示模式（Demo Read-Only），仅支持浏览后台，保存与修改操作已被故意拦截。';
+export const DEMO_READONLY_ERROR_MSG = '当前为只读演示环境，仅支持预览与浏览，暂不开放保存或修改操作。';
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 天
 const STEP_UP_MAX_AGE_SECONDS = 10 * 60; // 提权操作要求会话 10 分钟内签发
 const MAX_LOGIN_ATTEMPTS = 5;

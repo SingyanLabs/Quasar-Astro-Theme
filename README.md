@@ -23,7 +23,7 @@
 | Link | URL | Description |
 | :--- | :--- | :--- |
 | **Live Demo** | [demo.singyan.top](https://demo.singyan.top/) | Official demo running on **Cloudflare Workers (`no-cache` mode)** |
-| **Admin Studio Demo** | [demo.singyan.top/admin](https://demo.singyan.top/admin) | Password: **`admin`** · Read-only preview (`QUASAR_ADMIN_DEMO_READONLY=true` — browse all 6 modules freely; Save/Write actions intentionally return `403`) |
+| **Admin Studio Demo** | [demo.singyan.top/admin](https://demo.singyan.top/admin) | Password: **`admin`** · Read-only preview (`QUASAR_ADMIN_DEMO_READONLY=true` — browse all 6 modules freely; saving and modifications are disabled) |
 | **Official Wiki** | [theme-wiki.singyan.top](https://theme-wiki.singyan.top/) | Full documentation, configuration guides, deployment tutorials & advanced recipes |
 | **Real-World Showcase** | [singyan.top](https://singyan.top/) | Production site powered by Quasar in the wild |
 
@@ -107,7 +107,7 @@ For step-by-step configuration, Cloudflare Workers setup, CSP tuning, and custom
 
 * Updates canonical site URLs (`astro.config.mjs`, `robots.txt`, `security.txt`) to `https://demo.singyan.top`.
 * Generates a zero-binding `wrangler.toml` running in **`QUASAR_RUNTIME_MODE = "no-cache"`** mode.
-* Enables `/admin` with `QUASAR_ADMIN_DEMO_READONLY = "true"` and default password `admin`, letting visitors explore the full Admin Studio while intentionally rejecting every write/save API request with `HTTP 403`.
+* Enables `/admin` with `QUASAR_ADMIN_DEMO_READONLY = "true"` and default password `admin`, letting visitors explore the full Admin Studio in read-only mode with all write and save API requests disabled (`HTTP 403`).
 
 ## ✍️ Content & Configuration
 

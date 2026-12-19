@@ -23,7 +23,7 @@
 | 入口 | 链接 | 说明 |
 | :--- | :--- | :--- |
 | **在线演示站** | [demo.singyan.top](https://demo.singyan.top/) | 通过 `demo` 分支自动部署于 **Cloudflare Workers（`no-cache` 形态）** |
-| **只读后台预览** | [demo.singyan.top/admin](https://demo.singyan.top/admin) | 默认密码：**`admin`** · 只读演示模式（`QUASAR_ADMIN_DEMO_READONLY=true`，可完整浏览 6 大后台模块，点击保存或修改将故意返回 `403` 拦截） |
+| **只读后台预览** | [demo.singyan.top/admin](https://demo.singyan.top/admin) | 默认密码：**`admin`** · 只读演示模式（`QUASAR_ADMIN_DEMO_READONLY=true`，可完整浏览 6 大后台模块，演示环境暂不开放保存与修改） |
 | **官方 Wiki 文档** | [theme-wiki.singyan.top](https://theme-wiki.singyan.top/) | 完整安装教程、配置详解、部署方案、安全策略与进阶玩法 |
 | **真实用户案例** | [singyan.top](https://singyan.top/) | 正在生产环境长期运行的 Quasar 真实站点 |
 
@@ -107,7 +107,7 @@ pnpm build:ssg      # 纯静态 SSG 输出（dist/）
 
 * 自动将站点域名切换为 `https://demo.singyan.top`，并同步更新 `robots.txt` 与 `security.txt`。
 * 生成零绑定 `wrangler.toml`，以 **`QUASAR_RUNTIME_MODE = "no-cache"`** 形态运行，无需配置 KV、D1 或 R2。
-* 注入 `QUASAR_ADMIN_DEMO_READONLY = "true"` 与默认密码 `admin`，开放 `/admin` 供访客完整浏览 6 大后台模块，同时在服务端中间件与存储层双重拦截所有保存/修改/删除请求（故意返回 `HTTP 403`）。
+* 注入 `QUASAR_ADMIN_DEMO_READONLY = "true"` 与默认密码 `admin`，开放 `/admin` 供访客完整浏览 6 大后台模块，同时在服务端中间件与存储层以只读模式保护数据，禁用所有保存、修改与删除请求（返回 `HTTP 403`）。
 
 ## ✍️ 内容目录与核心配置
 

@@ -205,7 +205,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return auth.response;
   }
 
-  // 只读演示模式（QUASAR_ADMIN_DEMO_READONLY=true）：放行全部 GET/HEAD 浏览，故意拦截所有写入/保存/删除操作
+  // 只读演示模式（QUASAR_ADMIN_DEMO_READONLY=true）：放行全部 GET/HEAD 浏览，禁用写入/保存/删除操作
   if (auth.runtime.demoReadOnly && method !== 'GET' && method !== 'HEAD') {
     return jsonResponse(
       { ok: false, error: DEMO_READONLY_ERROR_MSG, code: 'DEMO_READONLY', demoReadOnly: true },
