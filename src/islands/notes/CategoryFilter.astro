@@ -1,0 +1,11 @@
+---
+import NotesFilter from './NotesFilter.svelte';
+
+interface Props {
+  categories: string[];
+}
+
+const { categories = ['全部'] } = Astro.props;
+---
+
+<NotesFilter categories={categories} client:idle />

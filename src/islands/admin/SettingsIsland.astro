@@ -1,0 +1,145 @@
+---
+const { bootState, initialTab = 'overview' } = Astro.props;
+---
+<div data-admin-island="settings">
+        <!-- 后台偏好设置 -->
+        <div id="tab-settings" class:list={["settings-wrap", { hidden: initialTab !== "settings" }]}>
+          <div class="arch-panel">
+            <div class="arch-panel-hd">
+              <span>OVERVIEW WIDGET · 概览右侧模块</span>
+              <span class="sub mono">LAYOUT</span>
+            </div>
+            <div class="pref-options" data-pref-group="overviewWidget">
+              <button type="button" class="pref-card" data-pref-key="overviewWidget" data-pref-val="streak">
+                <div class="pref-card-title"><span>写作打卡面板</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">展示 Duolingo 风格连胜火焰、打卡周期日历与每日鼓励语，激励持续创作。</div>
+              </button>
+              <button type="button" class="pref-card" data-pref-key="overviewWidget" data-pref-val="dispatch">
+                <div class="pref-card-title"><span>QUICK DISPATCH · 快捷工作流</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">展示 8 格高密度快捷操作矩阵，一键新建文章/时刻/语阁/音乐/友链或打开配置。</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="arch-panel" id="pref-cadence-panel">
+            <div class="arch-panel-hd">
+              <span>STREAK CADENCE · 写作打卡周期</span>
+              <span class="sub mono">DAILY / WEEKLY / MONTHLY</span>
+            </div>
+            <div class="pref-options" data-pref-group="streakCadence">
+              <button type="button" class="pref-card" data-pref-key="streakCadence" data-pref-val="daily">
+                <div class="pref-card-title"><span>日卡 · 每日一篇</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">按天统计连续写作天数，展示最近 7 天每日打卡状态。</div>
+              </button>
+              <button type="button" class="pref-card" data-pref-key="streakCadence" data-pref-val="weekly">
+                <div class="pref-card-title"><span>周卡 · 每周一更</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">按 ISO 自然周统计连续周数，展示近 6 周更新节奏，适合深度长文。</div>
+              </button>
+              <button type="button" class="pref-card" data-pref-key="streakCadence" data-pref-val="monthly">
+                <div class="pref-card-title"><span>月卡 · 每月一篇</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">按自然月统计连续月数，展示近 6 个月创作足迹，轻松保持节奏。</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="arch-panel">
+            <div class="arch-panel-hd">
+              <span>EDITOR & MOTION · 编辑器与动效偏好</span>
+              <span class="sub mono">PREFERENCES</span>
+            </div>
+            <div class="pref-options" data-pref-group="defaultEditorMode">
+              <button type="button" class="pref-card" data-pref-key="defaultEditorMode" data-pref-val="visual">
+                <div class="pref-card-title"><span>默认：可视化编辑</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">打开文件时直接进入结构化表单 + Markdown 工具栏。</div>
+              </button>
+              <button type="button" class="pref-card" data-pref-key="defaultEditorMode" data-pref-val="split">
+                <div class="pref-card-title"><span>默认：分栏预览</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">左侧编辑、右侧实时渲染预览，适合长文精修。</div>
+              </button>
+              <button type="button" class="pref-card" data-pref-key="defaultEditorMode" data-pref-val="raw">
+                <div class="pref-card-title"><span>默认：纯源码</span><span class="pref-check mono">ACTIVE ✓</span></div>
+                <div class="pref-card-desc">直接编辑原始 Markdown / YAML 源码。</div>
+              </button>
+            </div>
+            <div style="padding:14px 16px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid rgba(255,255,255,0.06);">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);cursor:pointer;">
+                <input id="pref-login-anim" type="checkbox" checked />
+                <span>开启登录成功圆圈打钩与中心扩散转场动画</span>
+              </label>
+              <button id="pref-reset-btn" type="button" class="btn">恢复默认设置</button>
+            </div>
+          </div>
+
+          <div class="arch-panel">
+            <div class="arch-panel-hd">
+              <span>AUTH & PASSKEYS · 无密码登录与安全密钥</span>
+              <span class="sub mono">FIDO2 / GOOGLE</span>
+            </div>
+            <div style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <input id="webauthn-key-name" type="text" class="mini-input" style="max-width:220px;" placeholder="密钥备注名（如 MacBook / YubiKey）" />
+              <button id="bind-passkey-btn" type="button" class="btn btn-white">+ 绑定 Passkey 通行密钥</button>
+              <button id="bind-seckey-btn" type="button" class="btn">+ 绑定硬件安全密钥</button>
+            </div>
+            <div id="webauthn-cred-list" class="auth-cred-list">
+              <div style="font-size:12.5px;color:var(--muted);">正在读取已绑定密钥...</div>
+            </div>
+            <div style="padding:14px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px;">
+                <div>
+                  <span style="color:#fff;font-weight:500;">谷歌账号快捷登录（Chrome One Tap + Firefox / Safari 弹窗兼容）</span>
+                  <div style="color:var(--muted);font-size:11.5px;margin-top:3px;">
+                    填入在 <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener" style="color:#7dd3fc;text-decoration:underline;">Google Cloud Console ↗</a> 创建的 Web Client ID，本地模式可一键写入 <code>.env</code> 并即时生效
+                  </div>
+                </div>
+                <span id="google-cfg-badge" class={`kv-v mono ${bootState.googleAuthEnabled ? 'ok' : 'warn'}`}>
+                  {bootState.googleAuthEnabled ? 'ARMED' : 'UNCONFIGURED'}
+                </span>
+              </div>
+
+              <div class="fm-grid" style="margin:0;">
+                <div class="fm-field">
+                  <label class="fm-label" for="google-client-id-input">GOOGLE_OAUTH_CLIENT_ID</label>
+                  <input id="google-client-id-input" type="text" class="fm-input mono" placeholder="xxxxxx.apps.googleusercontent.com" />
+                </div>
+                <div class="fm-field">
+                  <label class="fm-label" for="google-emails-input">ADMIN_GOOGLE_EMAILS（管理员白名单，多个用逗号分隔）</label>
+                  <input id="google-emails-input" type="text" class="fm-input mono" placeholder="you@gmail.com" />
+                </div>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <button id="copy-origin-btn" type="button" class="btn" style="font-size:12px;">复制当前 JS 来源（填进 Google 后台）</button>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button id="save-google-env-btn" type="button" class="btn btn-white">保存并写入 .env</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="arch-panel">
+            <div class="arch-panel-hd">
+              <span>RUNTIME & CACHE ENGINE · 云端 / 本地五模式架构</span>
+            </div>
+            <div class="runtime-mode-grid">
+              {(bootState.runtimeCatalog || []).map((item: any) => (
+                <div class:list={['runtime-mode-chip', { 'is-active': bootState.runtimeMode === item.id }]}>
+                  <div class="runtime-mode-chip-hd">
+                    <span>{item.shortLabel}</span>
+                    {bootState.runtimeMode === item.id && <span class="runtime-mode-badge mono">ACTIVE ✓</span>}
+                  </div>
+                  <div class="runtime-mode-chip-desc">{item.description}</div>
+                  <div class="runtime-mode-chip-meta mono">
+                    KV: {item.kvEngine} · DB: {item.dbEngine}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div class="runtime-mode-foot mono">
+              <span>MODE <b>{bootState.runtimeMode}</b></span>
+              <span>KV <b>{bootState.kvBinding}</b></span>
+              <span>D1 <b>{bootState.d1Binding}</b></span>
+              <span>CACHE <b>{bootState.cacheEnabled ? 'ON' : 'BYPASS'}</b></span>
+            </div>
+          </div>
+        </div>
+</div>

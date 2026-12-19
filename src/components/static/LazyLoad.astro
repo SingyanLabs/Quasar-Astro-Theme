@@ -1,0 +1,276 @@
+---
+---
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+
+  let imgObserver: IntersectionObserver | null = null;
+  let domObserver: MutationObserver | null = null;
+  let globalLoadBound = false;
+
+  const PLACEHOLDER_HOST_SELECTOR =
+    '.media-box, .avatar-box, .avatar-wrapper, .card-thumb, .thumb-box, .card-cover-box, .post-cover, .cover-wrapper, .friend-avatar, .reward-qr-box, .wechat-reward-card';
+
+  const getPlaceholderHost = (img: HTMLImageElement): HTMLElement | null => {
+    const parent = img.parentElement;
+    if (!parent || parent.tagName === 'MAIN' || parent.tagName === 'BODY' || parent.classList.contains('masonry-item-card')) return null;
+    if (parent.matches(PLACEHOLDER_HOST_SELECTOR)) return parent;
+    // 单图独立包裹容器（如文章插图 figure/p 仅含一张图）也可直接作为占位宿主，实现完美叠化
+    if (parent.children.length === 1 && (parent.tagName === 'FIGURE' || parent.tagName === 'P' || parent.tagName === 'DIV')) {
+      return parent;
+    }
+    return null;
+  };
+
+  const isManagedContentImg = (img: HTMLImageElement | null) => {
+    if (!img || img.tagName !== 'IMG') return false;
+    if (img.dataset.noPlaceholder === 'true' || img.classList.contains('lightbox-layer')) return false;
+    if (img.closest('#quasar-lightbox, .lightbox-modal')) return false;
+    return Boolean(img.closest('main'));
+  };
+
+  const markImageLoaded = (img: HTMLImageElement, instant = false) => {
+    if (!isManagedContentImg(img) || img.classList.contains('loaded')) return;
+    const host = getPlaceholderHost(img);
+
+    if (instant) {
+      img.classList.add('loaded');
+      img.classList.remove('quasar-img-loading');
+      if (host) host.classList.remove('quasar-img-host-loading');
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      img.classList.add('loaded', 'quasar-img-reveal');
+      img.classList.remove('quasar-img-loading');
+      setTimeout(() => {
+        img.classList.remove('quasar-img-reveal');
+      }, 540);
+    });
+
+    if (host) {
+      setTimeout(() => {
+        host.classList.remove('quasar-img-host-loading');
+      }, 480);
+    }
+  };
+
+  const attachPendingPlaceholder = (img: HTMLImageElement) => {
+    if (!isManagedContentImg(img) || img.classList.contains('loaded')) return;
+    const host = getPlaceholderHost(img);
+
+    if (img.hasAttribute('data-src')) {
+      img.classList.add('quasar-img-loading');
+      if (host) host.classList.add('quasar-img-host-loading');
+      return;
+    }
+    if (img.complete && img.naturalWidth > 0) {
+      markImageLoaded(img, true);
+      return;
+    }
+    img.classList.add('quasar-img-loading');
+    if (host) host.classList.add('quasar-img-host-loading');
+    img.addEventListener('load', () => markImageLoaded(img), { once: true });
+    img.addEventListener('error', () => markImageLoaded(img, true), { once: true });
+  };
+
+  const triggerImageLoad = (img: HTMLImageElement) => {
+    if (!img || !img.dataset.src) return;
+    if (!img.hasAttribute('decoding')) img.decoding = 'async';
+    const managed = isManagedContentImg(img);
+    if (managed) {
+      img.classList.add('quasar-img-loading');
+      const host = getPlaceholderHost(img);
+      if (host) host.classList.add('quasar-img-host-loading');
+    }
+
+    img.src = img.dataset.src;
+    img.removeAttribute('data-src');
+
+    if (managed) {
+      if (img.complete && img.naturalWidth > 0) {
+        markImageLoaded(img);
+      } else {
+        img.addEventListener('load', () => markImageLoaded(img), { once: true });
+        img.addEventListener('error', () => markImageLoaded(img, true), { once: true });
+      }
+    }
+  };
+
+  const scanImagesInNode = (root: ParentNode) => {
+    const imgs = root.querySelectorAll<HTMLImageElement>('img');
+    imgs.forEach((img) => {
+      if (!img.hasAttribute('decoding')) img.decoding = 'async';
+      attachPendingPlaceholder(img);
+      if (img.hasAttribute('data-src') && imgObserver) {
+        if (!img.hasAttribute('loading')) img.loading = 'lazy';
+        imgObserver.observe(img);
+      }
+    });
+  };
+
+  const initLazyLoad = () => {
+    if (imgObserver) {
+      imgObserver.disconnect();
+      imgObserver = null;
+    }
+    if (domObserver) {
+      domObserver.disconnect();
+      domObserver = null;
+    }
+
+    const mainRoot = document.querySelector('main') || document.body;
+
+    if ('IntersectionObserver' in window) {
+      imgObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              triggerImageLoad(entry.target as HTMLImageElement);
+              imgObserver?.unobserve(entry.target);
+            }
+          });
+        },
+        { rootMargin: '260px 0px 260px 0px', threshold: 0.01 }
+      );
+    }
+
+    scanImagesInNode(mainRoot);
+
+    if (!imgObserver) {
+      mainRoot.querySelectorAll<HTMLImageElement>('img[data-src]').forEach(triggerImageLoad);
+    }
+
+    // 监听全站任意页面动态插入的图片，统一挂载鸿蒙引力占位图与平滑淡入过渡
+    if ('MutationObserver' in window && mainRoot) {
+      domObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            const el = node as Element;
+            if (el.tagName === 'IMG') {
+              const img = el as HTMLImageElement;
+              if (!img.hasAttribute('decoding')) img.decoding = 'async';
+              attachPendingPlaceholder(img);
+              if (img.hasAttribute('data-src') && imgObserver) {
+                if (!img.hasAttribute('loading')) img.loading = 'lazy';
+                imgObserver.observe(img);
+              }
+            } else if (el.querySelector && el.querySelector('img')) {
+              scanImagesInNode(el);
+            }
+          }
+        }
+      });
+      domObserver.observe(mainRoot, { childList: true, subtree: true });
+    }
+  };
+
+  if (!globalLoadBound && typeof document !== 'undefined') {
+    globalLoadBound = true;
+    document.addEventListener(
+      'load',
+      (e) => {
+        const t = e.target as HTMLImageElement | null;
+        if (isManagedContentImg(t)) markImageLoaded(t!);
+      },
+      true
+    );
+  }
+
+  (window as any).initLazyLoad = initLazyLoad;
+  (window as any).triggerImageLoad = triggerImageLoad;
+
+  registerIsland('global-lazyload', {
+    strategy: 'immediate',
+    mount() {
+      initLazyLoad();
+      return () => {
+        if (imgObserver) {
+          imgObserver.disconnect();
+          imgObserver = null;
+        }
+        if (domObserver) {
+          domObserver.disconnect();
+          domObserver = null;
+        }
+      };
+    },
+  });
+</script>
+
+<style is:global>
+  :root {
+    /* 鸿蒙风格极简引力加载占位图（暗色模式）：空心主星 1.5s 上下轻浮 + 倾斜 -20° 渐隐拖尾卫星逆时针 1.3s 公转 */
+    --quasar-gravity-placeholder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cstyle%3E.r%7Banimation:b 1.5s ease-in-out infinite%7D.sat%7Banimation:o 1.3s linear infinite%7D@keyframes b%7B0%25,100%25%7Btransform:translateY(-2.4px)%7D50%25%7Btransform:translateY(2.4px)%7D%7D@keyframes o%7Bfrom%7Bstroke-dashoffset:0%7Dto%7Bstroke-dashoffset:100%7D%7D%3C/style%3E%3Ccircle class='r' cx='48' cy='48' r='16.5' fill='none' stroke='%23A1A1AA' stroke-opacity='.72' stroke-width='3.4'/%3E%3Cg transform='rotate(-20 48 48)' fill='none' stroke='%23E4E4E7' stroke-linecap='round'%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='14 86' stroke-width='3.2' stroke-opacity='.14'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='9 91' stroke-width='4.4' stroke-opacity='.32'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='4.5 95.5' stroke-width='5.4' stroke-opacity='.60'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='.6 99.4' stroke-width='6.4' stroke-opacity='.95'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  html.light-mode {
+    /* 鸿蒙风格极简引力加载占位图（亮色模式）：对应 #666466 经典灰度拖尾 */
+    --quasar-gravity-placeholder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cstyle%3E.r%7Banimation:b 1.5s ease-in-out infinite%7D.sat%7Banimation:o 1.3s linear infinite%7D@keyframes b%7B0%25,100%25%7Btransform:translateY(-2.4px)%7D50%25%7Btransform:translateY(2.4px)%7D%7D@keyframes o%7Bfrom%7Bstroke-dashoffset:0%7Dto%7Bstroke-dashoffset:100%7D%7D%3C/style%3E%3Ccircle class='r' cx='48' cy='48' r='16.5' fill='none' stroke='%2386868B' stroke-opacity='.78' stroke-width='3.4'/%3E%3Cg transform='rotate(-20 48 48)' fill='none' stroke='%23666466' stroke-linecap='round'%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='14 86' stroke-width='3.2' stroke-opacity='.14'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='9 91' stroke-width='4.4' stroke-opacity='.34'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='4.5 95.5' stroke-width='5.4' stroke-opacity='.62'/%3E%3Cellipse class='sat' cx='48' cy='48' rx='29' ry='11' pathLength='100' stroke-dasharray='.6 99.4' stroke-width='6.4' stroke-opacity='.95'/%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* 全站图片与容器加载占位态 */
+  .quasar-img-host-loading,
+  img.quasar-img-loading:not(.lazy-img),
+  img[data-src]:not(.lazy-img) {
+    background-color: rgba(255, 255, 255, 0.035);
+    background-image: var(--quasar-gravity-placeholder) !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
+    background-size: min(52px, 56%) min(52px, 56%) !important;
+  }
+
+  html.light-mode .quasar-img-host-loading,
+  html.light-mode img.quasar-img-loading:not(.lazy-img),
+  html.light-mode img[data-src]:not(.lazy-img) {
+    background-color: rgba(0, 0, 0, 0.035);
+  }
+
+  /* 有占位宿主的任意图片：加载前隐藏，加载完成后在占位图上方 0.48s 叠化淡入 */
+  .quasar-img-host-loading > img:not(.loaded) {
+    opacity: 0;
+    transform: scale(1.018);
+  }
+
+  main img {
+    transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  img.quasar-img-loading,
+  img[data-src] {
+    color: transparent;
+  }
+
+  img.loaded {
+    opacity: 1;
+    transform: scale(1);
+    background-image: none !important;
+    background-color: transparent;
+  }
+
+  /* 无独立宿主的裸 <img> 加载完成后的全局平滑淡入动画 */
+  @keyframes quasarImgReveal {
+    from {
+      opacity: 0.01;
+      transform: scale(1.018);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  img.quasar-img-reveal {
+    animation: quasarImgReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+
+  html.perf-degraded .quasar-img-host-loading,
+  html.perf-degraded img.quasar-img-loading,
+  html.perf-degraded img[data-src] {
+    background-image: none !important;
+  }
+
+  html.perf-degraded img.quasar-img-reveal {
+    animation: none !important;
+  }
+</style>

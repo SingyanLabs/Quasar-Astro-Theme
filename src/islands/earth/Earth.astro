@@ -1,0 +1,134 @@
+---
+import { EARTH_CONFIG } from '../../config';
+import { getQuasarFeatures } from '../../lib/runtime/features';
+const { enableDynamicEarth, enableEarthTelemetry } = getQuasarFeatures();
+import './style.css';
+
+interface Props {
+  id?: string;
+  starRatio?: number;
+  manualTrigger?: boolean;
+  mini?: boolean;
+  deferMs?: number;
+}
+
+const {
+  id = 'earth-container',
+  starRatio = 1,
+  manualTrigger = false,
+  mini = false,
+  deferMs = 0,
+} = Astro.props;
+
+const computedStars = mini
+  ? 80
+  : Math.max(25, Math.floor(EARTH_CONFIG.rendering.starsCount * starRatio));
+---
+{enableDynamicEarth ? (
+  <div
+    id={id}
+    class="earth-container"
+    data-earth-island={manualTrigger ? 'manual' : 'auto'}
+    data-earth-telemetry={enableEarthTelemetry ? 'true' : 'false'}
+    data-mini={mini ? 'true' : 'false'}
+    data-defer-ms={deferMs > 0 ? String(deferMs) : undefined}
+    data-lat={EARTH_CONFIG.focusLocation.latitude}
+    data-lon={EARTH_CONFIG.focusLocation.longitude}
+    data-saturation={EARTH_CONFIG.rendering.saturation}
+    data-starcount={computedStars}
+    aria-hidden="true"
+  ></div>
+) : (
+  <div
+    id={id}
+    class="earth-container earth-static-disabled"
+    data-earth-island="disabled"
+    aria-hidden="true"
+  ></div>
+)}
+
+<script>
+  import { registerIsland, observeOnce, scheduleIdle } from '../../core/island-scheduler.js';
+
+  registerIsland('earth-island', {
+    selector: '[data-earth-island="auto"]',
+    strategy: 'visible',
+    rootMargin: '260px 0px',
+    idleTimeout: 600,
+    mount({ signal }) {
+      const cleanups: Array<() => void> = [];
+      const containers = document.querySelectorAll<HTMLElement>('[data-earth-island="auto"]');
+
+      containers.forEach((container) => {
+        if (container.querySelector('canvas')) return;
+
+        const stopObserve = observeOnce(
+          container,
+          () => {
+            const loadAndMount = async () => {
+              if (signal.aborted || !container.isConnected || container.querySelector('canvas')) return;
+              const { mountEarthInstance } = await import('./engine.js');
+              const destroy = await mountEarthInstance(container, signal);
+              if (!container.closest('[data-astro-transition-persist]')) {
+                cleanups.push(destroy);
+              }
+            };
+
+            const introEl = document.getElementById('intro-container');
+            const isIntroActive = Boolean(
+              introEl &&
+              introEl.style.display !== 'none' &&
+              !(window as any)._introHasPlayed &&
+              !(window as any).__quasarIntroRevealed &&
+              !document.documentElement.classList.contains('perf-degraded')
+            );
+
+            if (isIntroActive) {
+              let triggered = false;
+              const trigger = () => {
+                if (triggered || signal.aborted) return;
+                triggered = true;
+                loadAndMount();
+              };
+              window.addEventListener('intro-reveal', trigger, { once: true, signal });
+              window.addEventListener('intro-complete', trigger, { once: true, signal });
+            } else {
+              const isMiniOrb = container.dataset.mini === 'true';
+              const customDefer = Number(container.dataset.deferMs || 0);
+              const scheduleMount = () => {
+                if (customDefer > 0) {
+                  let started = false;
+                  const startOnce = () => {
+                    if (started || signal.aborted) return;
+                    started = true;
+                    loadAndMount();
+                  };
+                  window.addEventListener('pointerdown', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('pointermove', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('wheel', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('touchstart', startOnce, { once: true, passive: true, signal });
+                  const timer = window.setTimeout(startOnce, customDefer);
+                  cleanups.push(() => window.clearTimeout(timer));
+                  return;
+                }
+                const cancelIdle = scheduleIdle(loadAndMount, isMiniOrb ? 350 : 1000);
+                cleanups.push(cancelIdle);
+              };
+              if (document.readyState === 'complete') {
+                scheduleMount();
+              } else {
+                window.addEventListener('load', scheduleMount, { once: true, signal });
+              }
+            }
+          },
+          { rootMargin: '120px 0px', threshold: 0.01 }
+        );
+        cleanups.push(stopObserve);
+      });
+
+      return () => {
+        cleanups.forEach((fn) => fn());
+      };
+    },
+  });
+</script>

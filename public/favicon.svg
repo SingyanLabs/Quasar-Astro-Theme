@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52" width="512" height="512">
+  <defs>
+    <radialGradient id="globeGrad" cx="32%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#015EFB"/>
+      <stop offset="100%" stop-color="#002D8B"/>
+    </radialGradient>
+    <linearGradient id="cyanRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE"/>
+      <stop offset="100%" stop-color="#015EFB"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(26, 26)">
+    <circle cx="0" cy="0" r="18" fill="url(#globeGrad)"/>
+    <path d="M 0 -10 Q 0 0 -10 0 Q 0 0 0 10 Q 0 0 10 0 Q 0 0 0 -10 Z" fill="#FFFFFF" opacity="0.95"/>
+    <path d="M 24 5 A 28 10 0 0 1 -24 5" transform="rotate(-28)" fill="none" stroke="url(#cyanRing)" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M 10 10 L 20.5 20.5" stroke="url(#cyanRing)" stroke-width="4.0" stroke-linecap="round"/>
+    <path d="M 10 10 L 20.5 20.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+</svg>

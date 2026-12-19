@@ -1,0 +1,439 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_CONFIG } from '../config.ts';
+
+export const prerender = false;
+
+const siteTitle = SITE_CONFIG.title || 'Quasar Blog';
+const siteOwner = SITE_CONFIG.logo || 'Quasar';
+---
+
+<BaseLayout
+  title={`隐私与 Cookie 声明 | ${siteTitle}`}
+  description={`${siteTitle} 隐私政策与 Cookie 声明（Privacy Policy & Cookie Disclaimer）：透明说明本站对必要 Cookie、本地存储、第三方资源及 GDPR 数据权利的处理方式。`}
+>
+  <div class="privacy-shell">
+    <div class="privacy-ambient" aria-hidden="true"></div>
+
+    <article class="privacy-article" aria-labelledby="privacy-title">
+      <header class="privacy-hero">
+        <h1 id="privacy-title" class="privacy-h1">隐私与 Cookie 声明</h1>
+        <p class="privacy-subtitle">
+          {siteTitle} 是一座坚持克制与零商业追踪的个人独立博客。以下依据欧盟《通用数据保护条例》（GDPR）及通用网络隐私准则，简明说明本站的数据边界与 Cookie 使用方式。
+        </p>
+        <div class="privacy-meta">
+          <span>零广告追踪</span>
+          <span class="meta-sep" aria-hidden="true">/</span>
+          <span>不出售任何访客数据</span>
+          <span class="meta-sep" aria-hidden="true">/</span>
+          <span>GDPR 兼容</span>
+        </div>
+      </header>
+
+      <div class="privacy-sections">
+        <section class="privacy-sec">
+          <div class="sec-index">01</div>
+          <div class="sec-body">
+            <h2>数据最小化原则</h2>
+            <p>
+              浏览公开文章、语阁、相册与动态时，本站<strong>不会</strong>要求您注册账号，也不会植入广告像素或跨站行为追踪脚本。
+            </p>
+            <div class="sec-items">
+              <div class="sec-item">
+                <span class="item-label">边缘安全日志</span>
+                <span class="item-desc">本站托管于 Cloudflare 边缘网络，为防御 DDoS 与恶意扫描，节点会按标准协议短暂处理请求 IP、User-Agent 与访问路径。</span>
+              </div>
+              <div class="sec-item">
+                <span class="item-label">安全策略遥测</span>
+                <span class="item-desc">当浏览器触发 CSP 拦截时，会向 <code>/api/csp-report</code> 上报脱敏后的违规指令与拦截路径，仅用于排查站点安全异常。</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="privacy-sec">
+          <div class="sec-index">02</div>
+          <div class="sec-body">
+            <h2>Cookie 与本地存储说明</h2>
+            <p>
+              本站仅在保障基本体验与传输安全的范围内使用<strong>严格必要（Strictly Necessary）</strong>的 Cookie 与浏览器 <code>localStorage</code>：
+            </p>
+            <div class="cookie-list" role="list">
+              <div class="cookie-row" role="listitem">
+                <div class="cookie-head">
+                  <code>__cf_bm</code>
+                  <span class="cookie-tag">第三方必要安全</span>
+                </div>
+                <p class="cookie-desc">由 Cloudflare 边缘防护下发，用于区分正常访客与自动化恶意流量，保障站点稳定访问。</p>
+              </div>
+              <div class="cookie-row" role="listitem">
+                <div class="cookie-head">
+                  <code>theme · quasar_cookie_notice_ack</code>
+                  <span class="cookie-tag">本地偏好 · LocalStorage</span>
+                </div>
+                <p class="cookie-desc">仅保存在您的浏览器本地，用于记住深浅色主题切换状态与提示确认记录，不会上传服务器。</p>
+              </div>
+              <div class="cookie-row" role="listitem">
+                <div class="cookie-head">
+                  <code>__Host-quasar_admin_session</code>
+                  <span class="cookie-tag">仅站长后台</span>
+                </div>
+                <p class="cookie-desc">采用 <code>HttpOnly; Secure; SameSite=Lax</code> 强隔离，仅站长登录后台时生效，普通访客不会收到此 Cookie。</p>
+              </div>
+            </div>
+            <p class="sec-footnote">您随时可在浏览器设置中清除或禁用 Cookie 与本地存储，不影响公开内容的正常阅读。</p>
+          </div>
+        </section>
+
+        <section class="privacy-sec">
+          <div class="sec-index">03</div>
+          <div class="sec-body">
+            <h2>外部静态资源与接口</h2>
+            <p>为保障排版清晰度与页面交互，部分页面会按需请求以下受严格 CSP 白名单约束的外部服务：</p>
+            <div class="sec-items">
+              <div class="sec-item">
+                <span class="item-label">字体与公式</span>
+                <span class="item-desc">通过 Google Fonts 加载界面与正文字体；文章页按需通过 jsDelivr 加载带 SHA-384 完整性校验（SRI）的 KaTeX 样式。</span>
+              </div>
+              <div class="sec-item">
+                <span class="item-label">实时天气挂件</span>
+                <span class="item-desc">首页天气卡片仅在浏览器端按需请求公开气象与定位接口（Open-Meteo / BigDataCloud / ipwho.is），本站不留存您的位置信息。</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="privacy-sec">
+          <div class="sec-index">04</div>
+          <div class="sec-body">
+            <h2>您的 GDPR 权利与联系</h2>
+            <p>
+              如果您位于欧洲经济区（EEA）或受同等隐私法规保护，您享有对个人数据的知情权、访问权、更正权与删除权。如需查询或申请删除与您相关的日志记录，欢迎通过 <a href="/about">关于页面（About）</a> 联系站长 {siteOwner}，我们将在合理期限内回复处理。
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <nav class="privacy-footer-nav" aria-label="页面导航">
+        <a href="/" class="nav-pill">← 返回首页</a>
+        <a href="/about" class="nav-pill subtle">关于本站 →</a>
+      </nav>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .privacy-shell {
+    position: relative;
+    min-height: 100vh;
+    overflow-x: clip;
+  }
+
+  .privacy-ambient {
+    position: absolute;
+    top: -120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, 92vw);
+    height: 360px;
+    background: radial-gradient(ellipse at center, rgba(1, 94, 251, 0.14) 0%, rgba(1, 94, 251, 0.03) 48%, transparent 74%);
+    filter: blur(28px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .privacy-article {
+    position: relative;
+    z-index: 1;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 132px 24px 108px;
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  .privacy-hero {
+    padding-bottom: 40px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+
+  .privacy-h1 {
+    font-size: clamp(2rem, 4.4vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: #ffffff;
+    margin: 0 0 16px;
+  }
+
+  .privacy-subtitle {
+    font-size: 0.98rem;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, 0.64);
+    margin: 0 0 22px;
+    max-width: 620px;
+  }
+
+  .privacy-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.45);
+    letter-spacing: 0.02em;
+  }
+
+  .meta-sep {
+    opacity: 0.35;
+  }
+
+  .privacy-sections {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .privacy-sec {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 20px;
+    padding: 36px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .sec-index {
+    font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #5b8cff;
+    padding-top: 4px;
+  }
+
+  .sec-body h2 {
+    font-size: 1.18rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    margin: 0 0 12px;
+  }
+
+  .sec-body p {
+    font-size: 0.93rem;
+    line-height: 1.78;
+    color: rgba(255, 255, 255, 0.72);
+    margin: 0 0 14px;
+  }
+
+  .sec-body p:last-child {
+    margin-bottom: 0;
+  }
+
+  .sec-body strong {
+    color: rgba(255, 255, 255, 0.95);
+    font-weight: 600;
+  }
+
+  .sec-body code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.82em;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #9dc0ff;
+  }
+
+  .sec-body a {
+    color: #7ba8ff;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(123, 168, 255, 0.35);
+    padding-bottom: 1px;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .sec-body a:hover {
+    color: #b7d2ff;
+    border-bottom-color: rgba(183, 210, 255, 0.8);
+  }
+
+  .sec-items {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .sec-item {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    gap: 14px;
+    align-items: baseline;
+  }
+
+  .item-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .item-desc {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: rgba(255, 255, 255, 0.68);
+  }
+
+  .cookie-list {
+    display: flex;
+    flex-direction: column;
+    margin: 16px 0 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .cookie-row {
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .cookie-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .cookie-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(1, 94, 251, 0.14);
+    color: #8eb4ff;
+  }
+
+  .cookie-desc {
+    font-size: 0.88rem !important;
+    line-height: 1.65 !important;
+    color: rgba(255, 255, 255, 0.65) !important;
+    margin: 0 !important;
+  }
+
+  .sec-footnote {
+    font-size: 0.83rem !important;
+    color: rgba(255, 255, 255, 0.46) !important;
+  }
+
+  .privacy-footer-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 32px;
+  }
+
+  .nav-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    text-decoration: none;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .nav-pill:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.26);
+    transform: translateY(-1px);
+  }
+
+  .nav-pill.subtle {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.68);
+  }
+
+  .nav-pill.subtle:hover {
+    color: #ffffff;
+  }
+
+  /* 浅色模式精雕适配 */
+  :global(html.light-mode) .privacy-ambient {
+    background: radial-gradient(ellipse at center, rgba(1, 94, 251, 0.09) 0%, rgba(1, 94, 251, 0.02) 50%, transparent 74%);
+  }
+  :global(html.light-mode) .privacy-article {
+    color: #1d1d1f;
+  }
+  :global(html.light-mode) .privacy-hero,
+  :global(html.light-mode) .privacy-sec,
+  :global(html.light-mode) .cookie-list,
+  :global(html.light-mode) .cookie-row {
+    border-color: rgba(0, 0, 0, 0.08);
+  }
+  :global(html.light-mode) .privacy-meta,
+  :global(html.light-mode) .sec-footnote {
+    color: #6e6e73 !important;
+  }
+  :global(html.light-mode) .privacy-h1,
+  :global(html.light-mode) .sec-body h2,
+  :global(html.light-mode) .sec-body strong,
+  :global(html.light-mode) .item-label {
+    color: #111318;
+  }
+  :global(html.light-mode) .privacy-subtitle,
+  :global(html.light-mode) .sec-body p,
+  :global(html.light-mode) .item-desc,
+  :global(html.light-mode) .cookie-desc {
+    color: #484c56 !important;
+  }
+  :global(html.light-mode) .sec-index {
+    color: #015efb;
+  }
+  :global(html.light-mode) .sec-body code {
+    background: rgba(1, 94, 251, 0.08);
+    color: #0147bf;
+  }
+  :global(html.light-mode) .cookie-tag {
+    background: rgba(1, 94, 251, 0.09);
+    color: #0152db;
+  }
+  :global(html.light-mode) .sec-body a {
+    color: #015efb;
+    border-bottom-color: rgba(1, 94, 251, 0.3);
+  }
+  :global(html.light-mode) .nav-pill {
+    color: #1d1d1f;
+    background: rgba(0, 0, 0, 0.045);
+    border-color: rgba(0, 0, 0, 0.1);
+  }
+  :global(html.light-mode) .nav-pill:hover {
+    background: rgba(0, 0, 0, 0.08);
+    border-color: rgba(0, 0, 0, 0.2);
+  }
+  :global(html.light-mode) .nav-pill.subtle {
+    background: transparent;
+    color: #555963;
+  }
+
+  @media (max-width: 640px) {
+    .privacy-article {
+      padding: 104px 18px 84px;
+    }
+    .privacy-sec {
+      grid-template-columns: 1fr;
+      gap: 8px;
+      padding: 28px 0;
+    }
+    .sec-item {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+  }
+</style>

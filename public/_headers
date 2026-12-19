@@ -1,0 +1,60 @@
+# Cloudflare Workers / Pages 静态资源长效缓存与开源友好型安全响应头
+# 说明：/admin、/api/admin/* 以及前台 SSR HTML 路由的严格动态 Nonce CSP（script-src 零 'unsafe-inline'）由服务端中间件自动注入；
+# 下方 /* 规则作为纯静态预渲染资源的兜底安全头，可通过 `npm run csp`、安装向导或后台「安全态势」增删白名单或切换宽松策略。
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/earth/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cross-Origin-Resource-Policy: cross-origin
+
+/pwa-*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/favicon.ico
+  Cache-Control: public, max-age=604800
+
+/favicon.svg
+  Cache-Control: public, max-age=604800
+
+/manifest.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=86400
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# 根目录站长/微信验证 .txt 文件：开放跨源读取并强制纯文本 UTF-8，避免 CORP/CSP 干扰微信/搜索引擎校验
+/*.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=300
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Reporting-Endpoints: csp-endpoint="/api/csp-report"
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://www.travellings.cn; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://api.bigdatacloud.net https://api.open-meteo.com https://ipwho.is https://unpkg.com https://eonet.gsfc.nasa.gov https://www.travellings.cn; worker-src 'self' blob:; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; report-to csp-endpoint; upgrade-insecure-requests
+
+# LABs 子实验页免 SEO 索引，并允许演示文稿所需的 Tailwind CDN JIT
+/LABs/*
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; font-src 'self' data: https:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+
+# 经典兼容页（IE/老旧浏览器）保留内联事件处理器所需的兜底 CSP
+/classic*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'
+
+# RFC 8615 / MCP Server Card 与安全发现元数据允许跨源只读读取
+/.well-known/*
+  Cache-Control: public, max-age=3600
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *

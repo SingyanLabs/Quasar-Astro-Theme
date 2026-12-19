@@ -1,0 +1,60 @@
+---
+// src/islands/webmcp/WebMcpBridge.astro — 渐进增强型 WebMCP 客户端工具注册（普通浏览器零开销，支持严格 Nonce CSP）
+---
+<script>
+  function registerBlogWebMcpTools() {
+    if (typeof window === 'undefined') return;
+    const mc = (navigator as any)?.modelContext || (document as any)?.modelContext;
+    if (!mc || typeof mc.registerTool !== 'function') return;
+    if ((window as any).__quasarWebMcpRegistered) return;
+    (window as any).__quasarWebMcpRegistered = true;
+
+    const registerSafe = (tool: Record<string, any>) => {
+      try {
+        Promise.resolve(mc.registerTool(tool)).catch(() => {});
+      } catch {}
+    };
+
+    registerSafe({
+      name: 'search_blog',
+      description: 'Search published posts, notes, and moments on this blog via the site MCP endpoint.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Search keyword' },
+          limit: { type: 'integer', minimum: 1, maximum: 20 },
+        },
+        required: ['query'],
+      },
+      async execute(input: { query?: string; limit?: number }) {
+        const res = await fetch('/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: Date.now(),
+            method: 'tools/call',
+            params: { name: 'search_blog', arguments: { query: String(input?.query || ''), limit: input?.limit || 10 } },
+          }),
+        });
+        return res.json();
+      },
+    });
+
+    registerSafe({
+      name: 'get_page_context',
+      description: 'Read the current page title, canonical URL, and main text summary.',
+      inputSchema: { type: 'object', properties: {} },
+      async execute() {
+        const main = document.getElementById('main-content');
+        return {
+          title: document.title,
+          url: window.location.href,
+          excerpt: (main?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 1200),
+        };
+      },
+    });
+  }
+
+  registerBlogWebMcpTools();
+</script>

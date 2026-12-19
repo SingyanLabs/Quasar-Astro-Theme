@@ -1,0 +1,8 @@
+onlyBuiltDependencies:
+  - esbuild
+  - exifreader
+  - lmdb
+  - msgpackr-extract
+  - rescript
+  - sharp
+  - workerd

@@ -1,0 +1,205 @@
+---
+interface Props {
+  name: string;
+  url: string;
+  avatar: string;
+  description: string;
+}
+
+const { name, url, avatar, description } = Astro.props;
+
+let domain = '';
+try {
+  domain = new URL(url).hostname.replace(/^www\./, '');
+} catch {
+  domain = url.replace(/^https?:\/\//, '').split('/')[0];
+}
+---
+
+<article class="friend-card">
+  <a
+    href={url}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="friend-card-link"
+    data-gentle="true"
+    data-friend-name={name}
+    data-friend-url={url}
+  >
+    <div class="card-head">
+      <div class="avatar-box">
+        <img src={avatar} alt={name} loading="lazy" decoding="async" />
+      </div>
+
+      <div class="identity-col">
+        <h2 class="friend-name">{name}</h2>
+        <span class="friend-domain">{domain}</span>
+      </div>
+
+      <span class="launch-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 17L17 7M9 7h8v8"/>
+        </svg>
+      </span>
+    </div>
+
+    <p class="friend-desc">{description}</p>
+  </a>
+</article>
+
+<style>
+  .friend-card {
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.028);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+                background-color 0.28s ease,
+                border-color 0.28s ease,
+                box-shadow 0.32s ease;
+  }
+
+  .friend-card:hover {
+    transform: translateY(-3px);
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(1, 94, 251, 0.3);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  .friend-card-link {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 26px;
+    height: 100%;
+    text-decoration: none;
+    color: inherit;
+    box-sizing: border-box;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .avatar-box {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .avatar-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .friend-card:hover .avatar-box img {
+    transform: scale(1.06);
+  }
+
+  .identity-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .friend-name {
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: #f5f5f7;
+    letter-spacing: -0.012em;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .friend-domain {
+    font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.38);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.25s ease;
+  }
+
+  .friend-card:hover .friend-domain {
+    color: rgba(110, 168, 255, 0.85);
+  }
+
+  .launch-badge {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.38);
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+
+  .launch-badge svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .friend-card:hover .launch-badge {
+    background: var(--themeColor, #015EFB);
+    border-color: var(--themeColor, #015EFB);
+    color: #ffffff;
+  }
+
+  .friend-card:hover .launch-badge svg {
+    transform: translate(1.5px, -1.5px);
+  }
+
+  .friend-desc {
+    font-size: 0.88rem;
+    color: #8e8e93;
+    line-height: 1.68;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :global(html.light-mode) .friend-card {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.07);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.035);
+  }
+  :global(html.light-mode) .friend-card:hover {
+    background: #ffffff;
+    border-color: rgba(1, 94, 251, 0.26);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.065);
+  }
+  :global(html.light-mode) .avatar-box {
+    background: rgba(0, 0, 0, 0.04);
+    border-color: rgba(0, 0, 0, 0.07);
+  }
+  :global(html.light-mode) .friend-name { color: #1d1d1f; }
+  :global(html.light-mode) .friend-domain { color: rgba(0, 0, 0, 0.4); }
+  :global(html.light-mode) .friend-card:hover .friend-domain { color: var(--themeColor, #015EFB); }
+  :global(html.light-mode) .launch-badge {
+    background: rgba(0, 0, 0, 0.035);
+    border-color: rgba(0, 0, 0, 0.06);
+    color: rgba(0, 0, 0, 0.4);
+  }
+  :global(html.light-mode) .friend-desc { color: #6e6e73; }
+</style>

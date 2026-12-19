@@ -1,0 +1,40 @@
+---
+const { bootState, initialTab = 'overview' } = Astro.props;
+---
+      <div id="mobile-nav-backdrop" class="mobile-nav-backdrop"></div>
+      <aside id="admin-sidebar" class="sidebar">
+        <div class="side-brand">
+          <span class="side-brand-title">
+            <span class="visual-brand-dot"></span>
+            {bootState.logo} Studio
+          </span>
+          <span class="side-badge">Admin</span>
+        </div>
+
+        <nav class="nav-list" id="nav-list">
+          <a class:list={["nav-item", { active: initialTab === "overview" }]} href="/admin/overview" data-tab="overview"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>概览与系统</span></span></a>
+          <a class:list={["nav-item", { active: initialTab === "security" }]} href="/admin/security" data-tab="security"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>安全态势 Security</span></span><span class="sec-nav-badge" id="sec-nav-score">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "posts" }]} href="/admin/posts" data-tab="posts"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>文章 Posts</span></span><span class="nav-count" data-nav-count="posts">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "moments" }]} href="/admin/moments" data-tab="moments"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg><span>时刻 Moments</span></span><span class="nav-count" data-nav-count="moments">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "notes" }]} href="/admin/notes" data-tab="notes"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg><span>语阁 Notes</span></span><span class="nav-count" data-nav-count="notes">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "music" }]} href="/admin/music" data-tab="music"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>音乐 Music</span></span><span class="nav-count" data-nav-count="music">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "friends" }]} href="/admin/friends" data-tab="friends"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>友链 Friends</span></span><span class="nav-count" data-nav-count="friends">--</span></a>
+          <a class:list={["nav-item", { active: initialTab === "config" }]} href="/admin/config" data-tab="config"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>站点配置 config.ts</span></span></a>
+          <a class:list={["nav-item", { active: initialTab === "media" }]} href="/admin/media" data-tab="media"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>{bootState.mediaBackend === 'r2' ? 'R2 媒体库' : '媒体库'}</span></span></a>
+          <a class:list={["nav-item", { active: initialTab === "settings" }]} href="/admin/settings" data-tab="settings"><span class="nav-label"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>后台设置 Settings</span></span></a>
+        </nav>
+
+        <div class="side-foot">
+          <div class="pills">
+            <span class="pill">{bootState.storageMode === 'github' ? 'GitHub API' : '本地直写'}</span>
+            {bootState.totpRequired && <span class="pill">TOTP 2FA</span>}
+            {bootState.kvEnhanced && <span class="pill">KV 增强</span>}
+            <span class="pill">{bootState.runtimeModeMeta?.shortLabel || bootState.runtimeMode}</span>
+          </div>
+          <a href="/" class="btn">返回站点首页</a>
+          {bootState.kvEnhanced && (
+            <button id="revoke-all-btn" type="button" class="btn btn-danger">注销所有设备</button>
+          )}
+          <button id="logout-btn" type="button" class="btn">退出登录</button>
+        </div>
+      </aside>

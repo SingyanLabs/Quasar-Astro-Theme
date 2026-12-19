@@ -1,0 +1,148 @@
+---
+---
+<div id="gentle-transition-overlay" class="gentle-transition-overlay" aria-hidden="true"></div>
+
+<div id="gentle-nav-modal" class="gentle-modal" role="dialog" aria-modal="true" aria-labelledby="gentle-modal-title">
+  <div class="gentle-backdrop" id="gentle-backdrop"></div>
+  <div class="gentle-dialog">
+    <div class="gentle-orbit-spinner" aria-hidden="true">
+      <div class="orbit-ring"></div>
+      <div class="orbit-dot"></div>
+    </div>
+    <span class="gentle-subtitle">DESTINATION CONNECTING</span>
+    <h3 id="gentle-modal-title" class="gentle-title">即将前往 <span id="gentle-target-name">目标站点</span></h3>
+    <p id="gentle-target-url" class="gentle-url">https://example.com</p>
+
+    <div class="gentle-actions">
+      <button id="gentle-cancel-btn" class="gentle-btn cancel-btn" type="button">返回停留</button>
+      <button id="gentle-go-btn" class="gentle-btn go-btn" type="button" title="立即前往" aria-label="立即前往目标站点">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="18" height="18" aria-hidden="true">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .gentle-transition-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: var(--themeColor, #015EFB);
+    z-index: 99999;
+    clip-path: circle(0px at var(--x, 50%) var(--y, 50%));
+    pointer-events: none;
+    transition: clip-path 0.85s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: clip-path;
+  }
+  .gentle-transition-overlay.active {
+    clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
+    pointer-events: auto;
+  }
+
+  .gentle-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0.28s ease;
+  }
+  .gentle-modal.active {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .gentle-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 4, 6, 0.78);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    opacity: 0;
+    will-change: opacity;
+    transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .gentle-modal.active .gentle-backdrop {
+    opacity: 1;
+  }
+
+  .gentle-dialog {
+    position: relative;
+    z-index: 2;
+    width: 90%;
+    max-width: 400px;
+    padding: 2.2rem 1.8rem;
+    background: rgba(14, 14, 18, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    opacity: 0;
+    transform: scale(0.94) translateY(12px);
+    transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .gentle-modal.active .gentle-dialog {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  .gentle-orbit-spinner { position: relative; width: 44px; height: 44px; margin-bottom: 1.2rem; display: flex; justify-content: center; align-items: center; }
+  .orbit-ring { position: absolute; inset: 0; border: 2px solid rgba(var(--themeColorRgb, 1, 94, 251), 0.2); border-top-color: var(--themeColor, #015EFB); border-radius: 50%; animation: orbitRotate 1.2s infinite linear; }
+  @keyframes orbitRotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  .orbit-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--themeColor, #015EFB); box-shadow: 0 0 10px var(--themeColor, #015EFB); }
+
+  .gentle-subtitle { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.72rem; font-weight: 800; color: #6e6e73; letter-spacing: 0.1em; margin-bottom: 0.4rem; }
+  .gentle-title { font-size: 1.25rem; font-weight: 800; color: #ffffff; margin-bottom: 0.5rem; }
+  .gentle-title span { color: var(--themeColor, #015EFB); }
+  .gentle-url { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.8rem; color: #86868b; word-break: break-all; margin-bottom: 1.6rem; }
+
+  .gentle-actions { width: 100%; display: flex; align-items: center; gap: 0.75rem; }
+  .gentle-btn { display: inline-flex; align-items: center; justify-content: center; font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif; font-size: 0.85rem; font-weight: 700; cursor: pointer; border: none; }
+
+  .cancel-btn {
+    flex: 1;
+    height: 3rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #8e8e93;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .cancel-btn:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
+
+  .go-btn {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--themeColor, #015EFB);
+    color: #ffffff;
+    box-shadow: 0 4px 20px rgba(1, 94, 251, 0.42);
+    animation: gentleIconFloat 3s ease-in-out infinite;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+  }
+  .go-btn:hover { transform: scale(1.14) translateY(-2px); box-shadow: 0 8px 28px rgba(1, 94, 251, 0.62); animation-play-state: paused; }
+  .go-btn:active { transform: scale(0.95); }
+  @keyframes gentleIconFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+  :global(html.light-mode) .gentle-backdrop { background: rgba(245, 245, 247, 0.78); }
+  :global(html.light-mode) .gentle-dialog {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.06);
+    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.04), 0 20px 40px -10px rgba(0, 0, 0, 0.06);
+  }
+  :global(html.light-mode) .gentle-title { color: #1d1d1f; }
+  :global(html.light-mode) .cancel-btn { background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.08); color: #555555; }
+  :global(html.light-mode) .cancel-btn:hover { background: rgba(0, 0, 0, 0.08); color: #000000; }
+
+  :global(html.perf-degraded) .gentle-transition-overlay { transition: clip-path 0.32s linear !important; }
+  :global(html.perf-degraded) .go-btn { animation: none !important; }
+</style>

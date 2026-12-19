@@ -1,0 +1,222 @@
+---
+const { initialTab = 'overview' } = Astro.props;
+---
+<div data-admin-island="security">
+        <!-- 安全态势独立看板 -->
+        <div id="tab-security" class:list={["sec-scroll", { hidden: initialTab !== "security" }]}>
+          <div class="sec-topbar-actions">
+            <button id="sec-refresh-btn" type="button" class="sec-ghost-btn">刷新态势</button>
+            <button id="sec-revoke-btn" type="button" class="sec-ghost-btn danger">注销所有设备</button>
+          </div>
+
+          <div class="sec-zen-stage">
+            <div class="sec-holo-reactor" aria-hidden="true">
+              <div class="sec-holo-glow"></div>
+              <svg class="sec-hud-dial" viewBox="0 0 204 204" fill="none">
+                <circle class="sec-hud-stroke-soft" cx="102" cy="102" r="97" stroke-width="1" stroke-dasharray="2 8.2"/>
+                <circle cx="102" cy="102" r="90" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                <line class="sec-hud-stroke-strong" x1="102" y1="2" x2="102" y2="11" stroke-width="1.4"/>
+                <line class="sec-hud-stroke-strong" x1="102" y1="193" x2="102" y2="202" stroke-width="1.4"/>
+                <line class="sec-hud-stroke-strong" x1="2" y1="102" x2="11" y2="102" stroke-width="1.4"/>
+                <line class="sec-hud-stroke-strong" x1="193" y1="102" x2="202" y2="102" stroke-width="1.4"/>
+              </svg>
+              <svg class="sec-hud-arcs" viewBox="0 0 176 176" fill="none">
+                <path class="sec-hud-stroke-strong" d="M 88 6 A 82 82 0 0 1 158 46" stroke-width="1.6" stroke-linecap="round"/>
+                <path class="sec-hud-stroke-soft" d="M 88 170 A 82 82 0 0 1 18 130" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <div class="sec-hud-sweep"></div>
+              <div class="sec-hud-pulse-ring"></div>
+
+              <!-- 极简高阶：六边形运行容器框 + 中央实心微光安全盾牌 -->
+              <div class="sec-holo-shield-wrap">
+                <svg class="sec-holo-shield-svg" viewBox="0 0 104 112" fill="none">
+                  <defs>
+                    <clipPath id="secHexClip">
+                      <path d="M52 5 L94 29 V83 L52 107 L10 83 V29 Z"/>
+                    </clipPath>
+                  </defs>
+                  <!-- 极简六边形容器外壳 -->
+                  <path class="sec-hex-shell" d="M52 5 L94 29 V83 L52 107 L10 83 V29 Z" stroke-width="1.3" stroke-linejoin="round"/>
+                  <path class="sec-hex-inner" d="M52 12 L88 33 V79 L52 100 L16 79 V33 Z" stroke-width="1" stroke-linejoin="round"/>
+                  <!-- 全息扫光 -->
+                  <g clip-path="url(#secHexClip)">
+                    <rect class="sec-shield-sheen" x="8" y="42" width="88" height="24"/>
+                  </g>
+                  <!-- 中央极简安全盾牌 -->
+                  <path class="sec-shield-plate" d="M52 28 L75 37 V55 C75 70 65 80 52 86 C39 80 29 70 29 55 V37 L52 28 Z" stroke-width="1.6" stroke-linejoin="round"/>
+                  <!-- 绿色正常态：对勾 -->
+                  <g class="sec-icon-ok">
+                    <path class="sec-shield-mark" d="M43.5 56.5 L49.5 62.5 L61.5 49.5" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </g>
+                  <!-- 黄色警告 / 红色高危态：感叹号 -->
+                  <g class="sec-icon-alert">
+                    <line class="sec-shield-mark" x1="52" y1="45" x2="52" y2="59" stroke-width="2.9" stroke-linecap="round"/>
+                    <circle class="sec-shield-dot" cx="52" cy="66.5" r="2"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <div class="sec-title-block">
+              <div class="sec-grade-tag mono">
+                <span class="sec-grade-dot"></span>
+                <span id="sec-grade-pill-text">SECURITY LEVEL · --</span>
+              </div>
+              <h3 id="sec-hero-title" class="sec-hero-title">全站防护正常</h3>
+              <p id="sec-hero-sub" class="sec-hero-sub">正在同步登录会话、运行时与安全遥测...</p>
+            </div>
+
+            <!-- 红色：Node.js 高危漏洞紧急更新横幅 -->
+            <div id="sec-urgent-banner" class="sec-urgent-banner is-collapsed" role="alert" aria-hidden="true">
+              <span id="sec-urgent-text"></span>
+              <a id="sec-urgent-link" class="sec-urgent-link mono" href="https://nodejs.org/en/blog/vulnerability" target="_blank" rel="noopener noreferrer">官方公告 ↗</a>
+            </div>
+
+            <!-- 黄色：多次错误登录提醒（点击已读后平滑收起并恢复绿色） -->
+            <div id="sec-warn-banner" class="sec-warn-banner is-collapsed" role="status" aria-hidden="true">
+              <span id="sec-warn-text"></span>
+              <button id="sec-ack-warn-btn" type="button" class="sec-ack-btn mono">标记已读</button>
+            </div>
+
+            <div class="sec-telemetry-line">
+              <div class="sec-tel-item">
+                <span class="sec-tel-k mono">认证加固</span>
+                <span id="sec-strip-auth" class="sec-tel-v mono">--</span>
+                <span id="sec-strip-auth-sub" class="sec-tel-sub">哈希与多因素</span>
+              </div>
+              <div class="sec-tel-item">
+                <span class="sec-tel-k mono">异常监测</span>
+                <span id="sec-strip-fail" class="sec-tel-v mono">--</span>
+                <span id="sec-strip-fail-sub" class="sec-tel-sub">近 24h / 7d</span>
+              </div>
+              <div class="sec-tel-item">
+                <span class="sec-tel-k mono">运行环境</span>
+                <span id="sec-strip-runtime" class="sec-tel-v mono">--</span>
+                <span id="sec-strip-runtime-sub" class="sec-tel-sub">核心引擎版本</span>
+              </div>
+            </div>
+
+            <div class="sec-drawer-triggers">
+              <button type="button" class="sec-trigger-btn" data-open-sec-drawer="audit">
+                <span>近期登录审计</span>
+                <span id="sec-trigger-audit-count" class="sec-trigger-count mono">0</span>
+                <span class="sec-trigger-arrow mono">↑</span>
+              </button>
+              <button type="button" class="sec-trigger-btn" data-open-sec-drawer="packages">
+                <span>核心程序与版本</span>
+                <span id="sec-trigger-pkg-count" class="sec-trigger-count mono">--</span>
+                <span class="sec-trigger-arrow mono">↑</span>
+              </button>
+              <button type="button" class="sec-trigger-btn" data-open-sec-drawer="csp">
+                <span>CSP 策略与白名单</span>
+                <span id="sec-trigger-csp-mode" class="sec-trigger-count mono">STRICT</span>
+                <span class="sec-trigger-arrow mono">↑</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 宽大底部滑出磨砂抽屉 -->
+          <div id="sec-drawer-backdrop" class="sec-drawer-backdrop"></div>
+          <aside id="sec-slide-drawer" class="sec-slide-drawer" aria-hidden="true">
+            <div class="sec-drawer-handle" aria-hidden="true"></div>
+            <div class="sec-slide-hd">
+              <div class="sec-tabs" id="sec-drawer-tabs">
+                <button type="button" class="sec-tab-btn active" data-sec-panel="audit">近期登录审计</button>
+                <button type="button" class="sec-tab-btn" data-sec-panel="packages">核心程序与版本</button>
+                <button type="button" class="sec-tab-btn" data-sec-panel="csp">CSP 策略与白名单</button>
+              </div>
+              <button id="sec-drawer-close" type="button" class="sec-close-btn" aria-label="关闭抽屉">×</button>
+            </div>
+            <div id="sec-slide-subbar" class="sec-slide-subbar mono">
+              <span id="sec-slide-summary">共 0 条记录</span>
+              <div class="sec-filter-group" id="sec-audit-filters">
+                <button type="button" class="sec-filter-btn active" data-audit-filter="all">全部</button>
+                <button type="button" class="sec-filter-btn" data-audit-filter="fail">仅异常</button>
+              </div>
+            </div>
+            <div class="sec-slide-body">
+              <div id="sec-panel-audit">
+                <div class="sec-empty">暂无审计记录</div>
+              </div>
+              <div id="sec-panel-packages" class="hidden">
+                <div class="sec-empty">正在读取版本...</div>
+              </div>
+              <div id="sec-panel-csp" class="hidden">
+                <div class="sec-csp-wrap">
+                  <div class="sec-csp-mode-grid" role="radiogroup" aria-label="CSP 安全策略模式">
+                    <button type="button" class="sec-csp-mode-card active" data-csp-mode="strict">
+                      <div class="sec-csp-mode-head">
+                        <span class="sec-csp-mode-title">严格策略（Strict · 默认）</span>
+                        <span class="sec-csp-badge ok mono">RECOMMENDED</span>
+                      </div>
+                      <p class="sec-csp-mode-desc">前台 HTML 自动注入每请求动态 Nonce（script-src 零 'unsafe-inline'），仅放行本站资源、基础字体、R2 与显式白名单，满足 Mozilla Observatory A+ 标准。</p>
+                    </button>
+                    <button type="button" class="sec-csp-mode-card" data-csp-mode="relaxed">
+                      <div class="sec-csp-mode-head">
+                        <span class="sec-csp-mode-title">宽松策略（Relaxed）</span>
+                        <span class="sec-csp-badge warn mono">COMPAT</span>
+                      </div>
+                      <p class="sec-csp-mode-desc">放行任意 HTTPS 第三方资源，适合频繁嵌入外链视频、评论插件或第三方统计的场景（仍保留 object-src 'none' 与防点击劫持）。</p>
+                    </button>
+                  </div>
+
+                  <div class="sec-csp-section">
+                    <div class="sec-csp-section-hd">
+                      <span>系统与 Markdown 自动放行</span>
+                      <span id="sec-csp-auto-count" class="mono sec-csp-hint">0 项</span>
+                    </div>
+                    <div id="sec-csp-auto-list" class="sec-csp-list"></div>
+                  </div>
+
+                  <div class="sec-csp-section">
+                    <div class="sec-csp-section-hd">
+                      <span>自定义放行白名单</span>
+                      <span id="sec-csp-r2-hint" class="mono sec-csp-hint"></span>
+                    </div>
+                    <div class="sec-csp-add-row">
+                      <input id="sec-csp-origin-input" type="text" class="sec-csp-input mono" placeholder="https://cdn.example.com 或 *.example.com" autocomplete="off" />
+                      <select id="sec-csp-scope-select" class="sec-csp-select">
+                        <option value="all">全部指令</option>
+                        <option value="script,connect">脚本 + 连接</option>
+                        <option value="img,media">图片 + 媒体</option>
+                        <option value="script">仅脚本 (script-src)</option>
+                        <option value="frame">仅嵌入 (frame-src)</option>
+                        <option value="style,font">样式 + 字体</option>
+                        <option value="connect">仅 API 连接</option>
+                      </select>
+                      <input id="sec-csp-note-input" type="text" class="sec-csp-input sec-csp-note-input" placeholder="备注（选填，如：评论 / 统计）" autocomplete="off" />
+                      <button id="sec-csp-add-btn" type="button" class="sec-csp-btn-add">+ 添加</button>
+                    </div>
+                    <div id="sec-csp-whitelist-list" class="sec-csp-list"></div>
+                  </div>
+
+                  <div class="sec-csp-section">
+                    <div class="sec-csp-section-hd">
+                      <span>实时生效响应头预览（Content-Security-Policy）</span>
+                      <span id="sec-csp-source-tag" class="mono sec-csp-hint"></span>
+                    </div>
+                    <pre id="sec-csp-preview" class="sec-csp-preview mono"></pre>
+                  </div>
+
+                  <div class="sec-csp-section">
+                    <div class="sec-csp-section-hd">
+                      <span>CSP 拦截遥测（REPORT-TO）</span>
+                      <div style="display:flex;align-items:center;gap:10px;">
+                        <span id="sec-csp-report-count" class="mono sec-csp-hint">0 条</span>
+                        <button id="sec-csp-clear-reports-btn" type="button" class="sec-csp-del">清空记录</button>
+                      </div>
+                    </div>
+                    <div id="sec-csp-reports-list" class="sec-csp-list"></div>
+                  </div>
+
+                  <div class="sec-csp-footer">
+                    <span id="sec-csp-status" class="sec-csp-status"></span>
+                    <button id="sec-csp-save-btn" type="button" class="sec-csp-btn-save">保存并立即生效</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+</div>

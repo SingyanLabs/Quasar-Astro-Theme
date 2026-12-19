@@ -1,0 +1,18 @@
+---
+// src/pages/admin/index.astro — 管理后台默认入口（按需 SSR 流式渲染 → 概览模块群岛）
+import AdminWorkspaceShell from '../../islands/admin/AdminWorkspaceShell.astro';
+import { prepareAdminPage } from '../../islands/admin/admin-boot';
+
+export const prerender = false;
+
+const ctx = await prepareAdminPage(Astro, 'overview');
+if (ctx.disabledResponse) return ctx.disabledResponse;
+---
+<AdminWorkspaceShell
+  bootState={ctx.bootState}
+  cspNonce={ctx.cspNonce}
+  hasPasskey={ctx.hasPasskey}
+  hasSecurityKey={ctx.hasSecurityKey}
+  hasAnyPasswordless={ctx.hasAnyPasswordless}
+  initialTab="overview"
+/>

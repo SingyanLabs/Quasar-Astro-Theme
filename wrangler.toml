@@ -1,0 +1,22 @@
+name = "quasar-blog-demo"
+main = "src/worker.ts"
+compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-12-01"
+
+[vars]
+QUASAR_RUNTIME_MODE = "no-cache"
+QUASAR_DEPLOY_TARGET = "cloudflare"
+QUASAR_ENABLE_ADMIN = "true"
+QUASAR_ADMIN_DEMO_READONLY = "true"
+ADMIN_PASSWORD = "admin"
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.2
+persist = true

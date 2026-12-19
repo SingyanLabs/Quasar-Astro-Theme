@@ -1,0 +1,133 @@
+---
+// src/islands/cookie-notice/CookieNotice.astro — 轻量非侵入式 GDPR Cookie 声明条（兼容严格 Nonce CSP 与深浅色主题）
+---
+<aside
+  id="quasar-cookie-banner"
+  class="cookie-notice-bar"
+  role="dialog"
+  aria-label="Cookie 与隐私声明"
+  aria-live="polite"
+  hidden
+>
+  <p class="cookie-notice-text">
+    本站仅使用必要 Cookie 与本地存储以保障安全及主题偏好，无广告追踪。
+    <a href="/privacy" class="cookie-notice-link" rel="privacy-policy">隐私与 Cookie 政策 (Privacy Policy)</a>
+  </p>
+  <button type="button" id="quasar-cookie-accept" class="cookie-notice-btn">知道了</button>
+</aside>
+
+<style>
+  .cookie-notice-bar {
+    position: fixed;
+    right: 20px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 440px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(14, 16, 22, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .cookie-notice-bar[hidden] {
+    display: none;
+  }
+
+  .cookie-notice-text {
+    margin: 0;
+  }
+
+  .cookie-notice-link {
+    color: #7da8ff;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+  }
+
+  .cookie-notice-btn {
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.92);
+    color: #0b0d12;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .cookie-notice-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+  }
+
+  :global(html.light-mode) .cookie-notice-bar {
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(0, 0, 0, 0.1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.1);
+    color: #3a3d45;
+  }
+
+  :global(html.light-mode) .cookie-notice-link {
+    color: #015efb;
+  }
+
+  :global(html.light-mode) .cookie-notice-btn {
+    background: #111318;
+    border-color: #111318;
+    color: #ffffff;
+  }
+
+  @media (max-width: 640px) {
+    .cookie-notice-bar {
+      left: 14px;
+      right: 14px;
+      max-width: none;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+</style>
+
+<script>
+  const COOKIE_ACK_KEY = 'quasar_cookie_notice_ack';
+
+  function initCookieNotice() {
+    const bar = document.getElementById('quasar-cookie-banner');
+    const btn = document.getElementById('quasar-cookie-accept');
+    if (!bar || !btn) return;
+
+    let acknowledged = false;
+    try {
+      acknowledged = localStorage.getItem(COOKIE_ACK_KEY) === '1';
+    } catch {}
+
+    if (acknowledged) {
+      bar.hidden = true;
+      return;
+    }
+
+    bar.hidden = false;
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        try {
+          localStorage.setItem(COOKIE_ACK_KEY, '1');
+        } catch {}
+        bar.hidden = true;
+      });
+    }
+  }
+
+  initCookieNotice();
+  document.addEventListener('astro:page-load', initCookieNotice);
+</script>

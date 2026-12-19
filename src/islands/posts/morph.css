@@ -1,0 +1,705 @@
+/* 0ms 卡片拉伸无缝展开转场 + 桌面/移动端全量元数据对齐 + 3D 真遮挡星球穿越动效 + 正文逐段墨韵浮现 */
+html.is-post-morphing #main-content {
+  view-transition-name: none !important;
+}
+
+html.is-post-morphing::view-transition-group(quasar-page),
+html.is-post-morphing::view-transition-old(quasar-page),
+html.is-post-morphing::view-transition-new(quasar-page) {
+  animation: none !important;
+  animation-duration: 0s !important;
+}
+
+#quasar-post-morph-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  contain: layout style;
+  view-transition-name: quasar-post-morph;
+}
+
+::view-transition-group(quasar-post-morph) {
+  z-index: 5000 !important;
+  animation: none !important;
+}
+
+::view-transition-old(quasar-post-morph) {
+  display: none !important;
+}
+
+::view-transition-new(quasar-post-morph) {
+  animation: none !important;
+  mix-blend-mode: normal !important;
+}
+
+.qpm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #030303;
+  opacity: 0;
+  transition: opacity 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: opacity;
+}
+
+html.light-mode .qpm-backdrop {
+  background: #fbfbfd;
+}
+
+#quasar-post-morph-root.is-active .qpm-backdrop {
+  opacity: 1;
+}
+
+#quasar-post-morph-root.is-exiting .qpm-backdrop {
+  opacity: 0;
+  transition: opacity 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 桌面端左侧边栏：返回、分类、日期、阅读时长、#Tags 全部随展开动画 0ms 真实呈现 */
+.qpm-sidebar-ghost {
+  position: fixed;
+  top: 7.5rem;
+  width: 18.5rem;
+  padding-left: 0.25rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2rem;
+  opacity: 0;
+  transform: translate3d(-12px, 0, 0);
+  transition: opacity 0.34s cubic-bezier(0.32, 0.72, 0, 1) 0.05s, transform 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.05s;
+  will-change: opacity, transform;
+}
+
+#quasar-post-morph-root.is-active .qpm-sidebar-ghost {
+  opacity: 0.82;
+  transform: translate3d(0, 0, 0);
+}
+
+#quasar-post-morph-root.is-exiting .qpm-sidebar-ghost {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+/* 移动端顶部元数据条（与 PostSidebar 移动端 order:1 布局 1:1 对齐，消除跳动） */
+.qpm-mobile-meta-bar {
+  position: fixed;
+  top: 5.5rem;
+  left: 3%;
+  width: 94%;
+  padding-left: 0.25rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  opacity: 0;
+  transform: translate3d(0, -10px, 0);
+  transition: opacity 0.3s cubic-bezier(0.32, 0.72, 0, 1) 0.04s, transform 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
+  will-change: opacity, transform;
+}
+
+#quasar-post-morph-root.is-active .qpm-mobile-meta-bar {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+#quasar-post-morph-root.is-exiting .qpm-mobile-meta-bar {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+/* 退出时原侧边栏/移动端顶部栏的优雅退场克隆（先滑出淡去，再迎出星球穿越 SVG） */
+@keyframes qpmOldSidebarOut {
+  0% {
+    opacity: 0.82;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+    filter: blur(5px);
+  }
+}
+
+@keyframes qpmOldMobileMetaOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+}
+
+.qpm-exit-sidebar-clone {
+  position: fixed;
+  top: 7.5rem;
+  width: 18.5rem;
+  padding-left: 0.25rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2.2rem;
+  pointer-events: none;
+  animation: qpmOldSidebarOut 0.19s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.qpm-exit-mobile-clone {
+  position: fixed;
+  top: 5.5rem;
+  left: 3%;
+  width: 94%;
+  padding-left: 0.25rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  pointer-events: none;
+  animation: qpmOldMobileMetaOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.qpm-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #727277;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 0.25rem 0;
+}
+
+.qpm-back-link svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+html.light-mode .qpm-back-link {
+  color: #86868b;
+}
+
+.qpm-cat-pill {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.2rem 0.65rem;
+  border-radius: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+html.light-mode .qpm-cat-pill {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.06);
+  color: #6e6e73;
+}
+
+.qpm-meta-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.qpm-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #6e6e73;
+  font-size: 0.78rem;
+}
+
+.qpm-meta-row svg {
+  width: 0.88rem;
+  height: 0.88rem;
+  opacity: 0.6;
+}
+
+html.light-mode .qpm-meta-row {
+  color: #86868b;
+}
+
+.qpm-tags-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-top: 0.65rem;
+}
+
+.qpm-tag-item {
+  font-size: 0.7rem;
+  color: #8e8e93;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.3rem;
+}
+
+html.light-mode .qpm-tag-item {
+  background: rgba(0, 0, 0, 0.045);
+  color: #6e6e73;
+}
+
+.qpm-toc-title {
+  font-size: 0.78rem;
+  color: #6e6e73;
+  margin: 0 0 0.85rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+}
+
+html.light-mode .qpm-toc-title {
+  color: #86868b;
+}
+
+.qpm-blue-dot {
+  width: 0.32rem;
+  height: 0.32rem;
+  background-color: var(--page-theme-color, #015EFB);
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.qpm-sidebar-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.68rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  transition: opacity 0.12s ease;
+}
+
+html.light-mode .qpm-sidebar-skel {
+  border-left-color: rgba(0, 0, 0, 0.08);
+}
+
+#quasar-post-morph-root.is-clearing-skeleton .qpm-sidebar-skel,
+#quasar-post-morph-root.is-clearing-skeleton .qpm-skeleton-body {
+  opacity: 0 !important;
+  transition: opacity 0.12s ease !important;
+}
+
+/* 退出详情页时左侧栏的「星球穿越」SVG 动效（垂直居中偏下，等原侧边栏滑出后再优雅浮现） */
+@keyframes qpmWarpEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, calc(-50% + 12px), 0) scale(0.88);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -50%, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.qpm-warp-sidebar {
+  position: fixed;
+  top: 52%;
+  width: 18.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  transform: translate3d(0, -50%, 0);
+  animation: qpmWarpEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.11s backwards;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+html.light-mode .qpm-warp-sidebar {
+  color: rgba(29, 29, 31, 0.68);
+}
+
+#quasar-post-morph-root.is-exiting .qpm-warp-sidebar {
+  opacity: 0;
+  transform: translate3d(-12px, -50%, 0) scale(0.92);
+  transition: opacity 0.18s ease, transform 0.22s ease;
+}
+
+/* 移动端退出时的精巧顶部「星球穿越」胶囊 */
+@keyframes qpmMobileWarpEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -8px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+.qpm-mobile-warp-pill {
+  position: fixed;
+  top: 5.8rem;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.38rem 0.9rem 0.38rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.78);
+  animation: qpmMobileWarpEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.09s backwards;
+}
+
+html.light-mode .qpm-mobile-warp-pill {
+  background: rgba(0, 0, 0, 0.045);
+  border-color: rgba(0, 0, 0, 0.08);
+  color: rgba(29, 29, 31, 0.72);
+}
+
+#quasar-post-morph-root.is-exiting .qpm-mobile-warp-pill {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.qpm-warp-svg {
+  width: 84px;
+  height: 84px;
+  overflow: visible;
+  --qpm-planet-hi: #e4e4e7;
+  --qpm-planet-mid: #a1a1aa;
+  --qpm-planet-lo: #52525b;
+  --qpm-orbit-front: #e4e4e7;
+  --qpm-orbit-back: #a1a1aa;
+  --qpm-sat-color: #e4e4e7;
+  --qpm-streak-color: #a1a1aa;
+}
+
+html.light-mode .qpm-warp-svg {
+  --qpm-planet-hi: #d4d4d8;
+  --qpm-planet-mid: #86868b;
+  --qpm-planet-lo: #666466;
+  --qpm-orbit-front: #666466;
+  --qpm-orbit-back: #86868b;
+  --qpm-sat-color: #666466;
+  --qpm-streak-color: #86868b;
+}
+
+.qpm-mobile-warp-pill .qpm-warp-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.qpm-warp-planet {
+  animation: qpmPlanetFloat 1.5s ease-in-out infinite alternate;
+  transform-origin: 56px 56px;
+}
+
+.qpm-warp-streak {
+  stroke-dasharray: 18 46;
+  animation: qpmStreakDash 0.7s linear infinite;
+}
+
+.qpm-warp-streak.s2 { animation-delay: -0.24s; }
+.qpm-warp-streak.s3 { animation-delay: -0.48s; }
+
+.qpm-warp-caption {
+  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.52;
+}
+
+@keyframes qpmPlanetFloat {
+  0% { transform: translate3d(0, 1.5px, 0); }
+  100% { transform: translate3d(0, -2.5px, 0); }
+}
+
+@keyframes qpmStreakDash {
+  0% { stroke-dashoffset: 64; opacity: 0.18; }
+  50% { opacity: 0.9; }
+  100% { stroke-dashoffset: 0; opacity: 0.18; }
+}
+
+/* 核心拉伸卡片外壳：精确匹配 .main-article-content 视觉参数 */
+.qpm-shell {
+  position: fixed;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0d0d0f;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1.25rem 3.75rem rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+  will-change: left, top, width, height, border-radius, opacity, transform;
+  transform: translateZ(0);
+}
+
+html.light-mode .qpm-shell {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.06);
+  box-shadow: 0 0.625rem 1.875rem rgba(0, 0, 0, 0.03);
+}
+
+.qpm-shell-inner {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  transition: padding 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.qpm-shell.is-expanded .qpm-shell-inner {
+  padding: 3.8rem;
+}
+
+.qpm-cover-wrap {
+  width: 100%;
+  max-width: 58rem;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px 16px 0 0;
+  clip-path: inset(0 round 16px 16px 0 0);
+  overflow: hidden;
+  isolation: isolate;
+  margin-bottom: 0;
+  flex-shrink: 0;
+  transition:
+    aspect-ratio 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    margin-bottom 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    clip-path 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.qpm-shell.is-expanded .qpm-cover-wrap {
+  aspect-ratio: 21 / 9;
+  border-radius: 0.875rem;
+  clip-path: inset(0 round 0.875rem);
+  margin-bottom: 3rem;
+}
+
+.qpm-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  border-radius: inherit;
+}
+
+.qpm-header {
+  width: 100%;
+  max-width: 48rem;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  padding: 24px 24px 16px 24px;
+  margin-bottom: 0;
+  border-bottom: 0.0625rem solid transparent;
+  flex-shrink: 0;
+  transition:
+    padding 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    margin-bottom 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    border-color 0.32s ease;
+}
+
+.qpm-shell.is-expanded .qpm-header {
+  padding: 0 0 2rem 0;
+  margin-bottom: 2.8rem;
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+html.light-mode .qpm-shell.is-expanded .qpm-header {
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+.qpm-title {
+  margin: 0 0 10px 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #ffffff;
+  transition:
+    font-size 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    line-height 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    margin-bottom 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.qpm-shell.is-expanded .qpm-title {
+  font-size: 2.85rem;
+  font-weight: 900;
+  line-height: 1.22;
+  margin-bottom: 1rem;
+  background: linear-gradient(180deg, #ffffff 40%, #999999 100%);
+  -webkit-background-clip: text;
+}
+
+html.light-mode .qpm-title {
+  color: #1d1d1f;
+}
+
+html.light-mode .qpm-shell.is-expanded .qpm-title {
+  background: linear-gradient(180deg, #1d1d1f 30%, #6e6e73 100%);
+  -webkit-background-clip: text;
+}
+
+.qpm-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.6;
+  color: #86868b;
+  transition: font-size 0.42s cubic-bezier(0.32, 0.72, 0, 1), color 0.3s ease;
+}
+
+.qpm-shell.is-expanded .qpm-desc {
+  font-size: 1.15rem;
+  color: #98989d;
+}
+
+html.light-mode .qpm-desc {
+  color: #6e6e73;
+}
+
+/* 灰色线条骨架占位符 */
+.qpm-skeleton-body {
+  width: 100%;
+  max-width: 48rem;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.7rem;
+  padding: 0 24px;
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition:
+    opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1) 0.1s,
+    transform 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.1s,
+    padding 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.qpm-shell.is-expanded .qpm-skeleton-body {
+  padding: 0;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.qpm-skel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.qpm-skel-line {
+  height: 13px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.065) 0%,
+    rgba(255, 255, 255, 0.13) 45%,
+    rgba(255, 255, 255, 0.065) 100%
+  );
+  background-size: 220% 100%;
+  animation: qpmShimmer 1.35s ease-in-out infinite;
+}
+
+.qpm-skel-line.is-heading {
+  height: 20px;
+  width: 36%;
+  margin-bottom: 0.25rem;
+  border-radius: 7px;
+}
+
+.qpm-skel-line.is-thin {
+  height: 10px;
+  border-radius: 5px;
+}
+
+html.light-mode .qpm-skel-line {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.055) 0%,
+    rgba(0, 0, 0, 0.11) 45%,
+    rgba(0, 0, 0, 0.055) 100%
+  );
+  background-size: 220% 100%;
+}
+
+@keyframes qpmShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* 骨架退场后，正文与目录逐段墨韵浮现 */
+.qpm-body-pending {
+  opacity: 0 !important;
+}
+
+@keyframes qpmInkRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes qpmInkRiseMobile {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.qpm-block-reveal {
+  animation: qpmInkRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) var(--qpm-delay, 0ms) backwards;
+}
+
+.toc-list.qpm-reveal-in,
+.recent-box.qpm-reveal-in {
+  animation: qpmInkRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) 40ms backwards;
+}
+
+@media (max-width: 64rem) {
+  .qpm-sidebar-ghost,
+  .qpm-warp-sidebar,
+  .qpm-exit-sidebar-clone {
+    display: none !important;
+  }
+  .qpm-shell.is-expanded .qpm-shell-inner {
+    padding: 1.5rem 1.25rem;
+  }
+  .qpm-shell.is-expanded .qpm-cover-wrap {
+    border-radius: 0.6rem;
+    clip-path: inset(0 round 0.6rem);
+    margin-bottom: 1.8rem;
+  }
+  .qpm-shell.is-expanded .qpm-header {
+    padding-bottom: 1.2rem;
+    margin-bottom: 1.8rem;
+  }
+  .qpm-shell.is-expanded .qpm-title {
+    font-size: 1.85rem;
+    line-height: 1.3;
+    margin-bottom: 0.6rem;
+  }
+  .qpm-shell.is-expanded .qpm-desc {
+    font-size: 0.95rem;
+  }
+  .qpm-block-reveal {
+    animation: qpmInkRiseMobile 0.36s cubic-bezier(0.22, 1, 0.36, 1) var(--qpm-delay, 0ms) backwards;
+  }
+}

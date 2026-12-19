@@ -1,0 +1,107 @@
+---
+const { initialTab = 'overview' } = Astro.props;
+const isEditorTab = !['overview', 'security', 'media', 'settings'].includes(initialTab);
+---
+<div data-admin-island="editor">
+        <!-- 内容可视化/源码编辑器 -->
+        <div id="tab-editor" class:list={["workspace", { hidden: !isEditorTab }]}>
+          <div id="file-pane" class="file-pane">
+            <div class="file-pane-head">
+              <input id="file-search" class="mini-input" type="search" placeholder="筛选文件..." />
+              <button id="new-file-btn" type="button" class="btn btn-white" style="padding:7px 11px;">新建</button>
+            </div>
+            <div id="file-list" class="file-list"></div>
+          </div>
+
+          <div class="editor-pane">
+            <div class="editor-bar">
+              <span id="editor-path" class="editor-path">请选择或新建文件</span>
+              <div style="display:flex; gap:8px;">
+                <button id="delete-file-btn" type="button" class="btn btn-danger hidden">删除</button>
+                <button id="save-file-btn" type="button" class="btn btn-white" disabled>保存（Ctrl+S）</button>
+              </div>
+            </div>
+
+            <!-- 可视化编辑区 -->
+            <div id="visual-pane" class="visual-scroll hidden">
+              <div id="fm-form" class="fm-grid"></div>
+
+              <!-- 音乐预览与 LRC 歌词同步编辑器（仅 music 集合显示） -->
+              <div id="music-studio" class="music-studio hidden">
+                <div class="music-studio-top">
+                  <div class="music-cover-box" id="music-cover-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                  </div>
+                  <div class="music-meta-col">
+                    <div class="music-meta-title" id="music-preview-title">未命名曲目</div>
+                    <div class="music-meta-sub" id="music-preview-sub">填写 audioUrl 与 lyricUrl 后即可试听并对轨歌词</div>
+                  </div>
+                  <div class="music-player-col">
+                    <audio id="music-audio" controls preload="metadata"></audio>
+                    <span id="music-time-pill" class="music-time-pill mono">[00:00.00]</span>
+                  </div>
+                </div>
+                <div class="music-lrc-grid">
+                  <div class="music-lrc-pane">
+                    <div class="music-lrc-hd">
+                      <span>LRC 同步歌词预览 · 点击任意行跳转播放</span>
+                      <span class="mono" id="music-lrc-stats">0 行</span>
+                    </div>
+                    <div id="music-lrc-preview" class="music-lrc-preview"></div>
+                  </div>
+                  <div class="music-lrc-pane">
+                    <div class="music-lrc-hd">
+                      <span id="music-lrc-status">LRC 歌词编辑</span>
+                      <div class="music-lrc-actions">
+                        <button type="button" id="music-insert-ts-btn" class="tb-btn">+ 插入当前时间</button>
+                        <button type="button" id="music-reload-lrc-btn" class="tb-btn">重载</button>
+                        <button type="button" id="music-save-lrc-btn" class="btn btn-white" style="padding:4px 10px;font-size:11.5px;">保存歌词</button>
+                      </div>
+                    </div>
+                    <textarea id="music-lrc-editor" class="music-lrc-textarea" spellcheck="false" placeholder="[00:00.00] 在此编辑或粘贴 LRC 歌词，左侧实时同步高亮预览..."></textarea>
+                  </div>
+                </div>
+              </div>
+              <div id="md-box" class="md-box">
+                <div class="md-toolbar" id="md-toolbar">
+                  <button type="button" class="tb-btn" data-md="h2">H2</button>
+                  <button type="button" class="tb-btn" data-md="h3">H3</button>
+                  <button type="button" class="tb-btn" data-md="bold"><b>B</b></button>
+                  <button type="button" class="tb-btn" data-md="italic"><i>I</i></button>
+                  <button type="button" class="tb-btn" data-md="quote">引用</button>
+                  <button type="button" class="tb-btn" data-md="code">行内代码</button>
+                  <button type="button" class="tb-btn" data-md="fence">代码块</button>
+                  <button type="button" class="tb-btn" data-md="math">公式</button>
+                  <button type="button" class="tb-btn" data-md="link">链接</button>
+                  <button type="button" class="tb-btn" data-md="img">图片</button>
+                  <button type="button" class="tb-btn" data-md="list">列表</button>
+                  <button type="button" class="tb-btn" data-md="hr">分割线</button>
+                </div>
+                <div id="md-split" class="md-split">
+                  <textarea id="visual-body" class="md-textarea" spellcheck="false" placeholder="在此输入 Markdown 正文..."></textarea>
+                  <div id="visual-preview" class="md-preview hidden"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 纯源码区 -->
+                        <!-- 站点配置可视化向导 GUI -->
+            <div id="config-gui-pane" class="config-gui hidden">
+              <div class="cfg-steps" id="cfg-steps">
+                <button type="button" class="cfg-step active" data-cfg-step="site"><span class="mono">01</span> 基础与品牌</button>
+                <button type="button" class="cfg-step" data-cfg-step="navbar"><span class="mono">02</span> 导航与提示</button>
+                <button type="button" class="cfg-step" data-cfg-step="earth"><span class="mono">03</span> 3D 地球</button>
+                <button type="button" class="cfg-step" data-cfg-step="pages"><span class="mono">04</span> 栏目与相册</button>
+                <button type="button" class="cfg-step" data-cfg-step="about"><span class="mono">05</span> 关于与社交</button>
+                <button type="button" class="cfg-step" data-cfg-step="bucket"><span class="mono">06</span> 边缘节点</button>
+                <button type="button" class="cfg-step" data-cfg-step="intro"><span class="mono">07</span> 开屏动画</button>
+                <button type="button" class="cfg-step" data-cfg-step="seo"><span class="mono">08</span> SEO 收录</button>
+              </div>
+              <div id="cfg-body" class="cfg-body"></div>
+            </div>
+
+            <textarea id="raw-textarea" class="raw-textarea" spellcheck="false" placeholder="在左侧选择一个文件开始编辑..."></textarea>
+          </div>
+        </div>
+
+</div>

@@ -1,0 +1,3931 @@
+---
+// src/islands/admin/AdminWorkspaceShell.astro — 后台群岛外壳（流式 SSR 渲染 + 模块化群岛组合 + URL 路由同步）
+import './admin.css';
+import AdminLoginIsland from './AdminLoginIsland.astro';
+import AdminSidebarIsland from './AdminSidebarIsland.astro';
+import OverviewIsland from './OverviewIsland.astro';
+import EditorIsland from './EditorIsland.astro';
+import MediaIsland from './MediaIsland.astro';
+import SecurityIsland from './SecurityIsland.astro';
+import SettingsIsland from './SettingsIsland.astro';
+import { ADMIN_MODULE_MAP, type AdminModuleId } from './modules';
+
+interface Props {
+  bootState: Record<string, any>;
+  cspNonce: string;
+  hasPasskey: boolean;
+  hasSecurityKey: boolean;
+  hasAnyPasswordless: boolean;
+  initialTab: AdminModuleId;
+}
+
+const { bootState, cspNonce, hasPasskey, hasSecurityKey, hasAnyPasswordless, initialTab } = Astro.props;
+const activeMeta = ADMIN_MODULE_MAP.get(initialTab);
+const pageTitle = activeMeta ? `${activeMeta.title} · Admin · ${bootState.siteName}` : `Admin · ${bootState.siteName}`;
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <div id="login-portal-overlay" class="login-portal-overlay" style={`--portal-color: ${bootState.themeColor};`} aria-hidden="true"></div>
+
+    <AdminLoginIsland
+      bootState={bootState}
+      hasPasskey={hasPasskey}
+      hasSecurityKey={hasSecurityKey}
+      hasAnyPasswordless={hasAnyPasswordless}
+    />
+
+    <!-- ==================== 极简黑曜石全站管理控制台（群岛架构） ==================== -->
+    <div id="app-view" class:list={['app-shell', { hidden: !bootState.authenticated }]}>
+      <AdminSidebarIsland bootState={bootState} initialTab={initialTab} />
+
+      <section class="main-area">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="mobile-nav-btn" type="button" class="mobile-nav-btn" aria-label="打开导航菜单">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <h2 id="view-title" class="topbar-title">{activeMeta?.title || "概览与系统"}</h2>
+            {bootState.demoReadOnly && (
+              <span class="demo-readonly-pill mono" title="演示模式：当前为只读体验环境，暂不支持保存或修改">DEMO · READ-ONLY</span>
+            )}
+          </div>
+          <div class="topbar-right">
+            <div id="nav-album-progress" class="nav-progress-pill mono hidden" role="status" aria-live="polite">
+              <span class="nav-progress-dot"></span>
+              <span id="nav-album-progress-text">相册增量索引中...</span>
+              <div class="nav-progress-track"><div id="nav-album-progress-fill" class="nav-progress-fill"></div></div>
+            </div>
+            <div id="toast" class="topbar-toast hidden" role="status" aria-live="polite">
+              <span class="toast-led"></span>
+              <span id="toast-msg" class="toast-msg"></span>
+              <span class="toast-bar"></span>
+            </div>
+            <div id="mode-switch" class="seg-tabs hidden">
+              <button type="button" class="seg-btn active" data-mode="visual" id="seg-btn-visual">可视化编辑</button>
+              <button type="button" class="seg-btn" data-mode="split" id="seg-btn-split">分栏预览</button>
+              <button type="button" class="seg-btn" data-mode="raw" id="seg-btn-raw">纯源码</button>
+            </div>
+          </div>
+        </header>
+
+        <OverviewIsland bootState={bootState} initialTab={initialTab} />
+        <EditorIsland initialTab={initialTab} />
+        <MediaIsland initialTab={initialTab} />
+        <SecurityIsland initialTab={initialTab} />
+        <SettingsIsland bootState={bootState} initialTab={initialTab} />
+      </section>
+    </div>
+
+    <script is:inline define:vars={{ bootState }} nonce={cspNonce}>
+      const state = {
+        ...bootState,
+        tab: bootState.initialTab || 'overview',
+        editorMode: 'visual', // 'visual' | 'split' | 'raw'
+        files: [],
+        activeFile: null,
+        activeSha: undefined,
+        dirty: false,
+        fm: {},
+        body: '',
+        cfg: null,
+        cfgStep: 'site',
+      };
+
+      const $ = (id) => document.getElementById(id);
+      let toastTimer = null;
+
+      let toastLeaveTimer = null;
+      function triggerAnim(el) {
+        if (!el) return;
+        el.classList.remove('anim-enter');
+        void el.offsetWidth;
+        el.classList.add('anim-enter');
+      }
+
+      function animateCount(el, target) {
+        if (!el) return;
+        const end = Number(target) || 0;
+        const start = Number(el.textContent) || 0;
+        if (start === end) { el.textContent = String(end); return; }
+        const t0 = performance.now();
+        const dur = 420;
+        const step = (now) => {
+          const p = Math.min(1, (now - t0) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = String(Math.round(start + (end - start) * eased));
+          if (p < 1) requestAnimationFrame(step);
+          else el.textContent = String(end);
+        };
+        requestAnimationFrame(step);
+      }
+
+      function showToast(msg, type = 'ok') {
+        const el = $('toast');
+        const msgEl = $('toast-msg');
+        if (!el || !msgEl) return;
+        clearTimeout(toastTimer);
+        clearTimeout(toastLeaveTimer);
+        msgEl.textContent = msg;
+        el.className = 'topbar-toast ' + type;
+        const bar = el.querySelector('.toast-bar');
+        if (bar) {
+          bar.style.animation = 'none';
+          void bar.offsetWidth;
+          bar.style.animation = '';
+        }
+        toastTimer = setTimeout(() => {
+          el.classList.add('leaving');
+          toastLeaveTimer = setTimeout(() => {
+            el.classList.add('hidden');
+            el.classList.remove('leaving');
+          }, 220);
+        }, 3200);
+      }
+
+      async function api(url, opts = {}) {
+        const res = await fetch(url, opts);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `请求失败 (${res.status})`);
+        return data;
+      }
+
+      // 密码显隐切换
+      $('toggle-pw-btn')?.addEventListener('click', () => {
+        const inp = $('admin-password');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+
+      // 登录
+      $('login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('login-btn');
+        const err = $('login-err');
+        err.classList.add('hidden');
+        btn.disabled = true;
+        btn.innerHTML = '<span>验证中...</span>';
+        try {
+          await api('/api/admin/auth', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              password: $('admin-password').value,
+              totp: $('admin-totp')?.value || '',
+            }),
+          });
+
+          await completeLoginTransition(btn);
+          btn.disabled = false;
+          btn.innerHTML = '<span>进入控制台</span><span aria-hidden="true">›</span>';
+        } catch (ex) {
+          err.textContent = ex.message || '登录失败';
+          err.classList.remove('hidden');
+          btn.disabled = false;
+          btn.innerHTML = '<span>进入控制台</span><span aria-hidden="true">›</span>';
+        }
+      });
+
+      async function completeLoginTransition(fallbackOriginEl) {
+        const prefs = loadPrefs();
+        if (prefs.loginAnimation) {
+          const fieldsWrap = $('login-fields-wrap');
+          const stageEl = $('login-success-stage');
+          fieldsWrap?.classList.add('fading');
+          await new Promise((r) => setTimeout(r, 220));
+          fieldsWrap?.classList.add('hidden');
+          fieldsWrap?.classList.remove('fading');
+          if (stageEl) {
+            stageEl.classList.remove('hidden', 'playing');
+            void stageEl.offsetWidth;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            stageEl.classList.add('playing');
+          }
+
+          await new Promise((r) => setTimeout(r, 2300));
+          const overlay = $('login-portal-overlay');
+          const originEl = $('login-check-origin') || fallbackOriginEl;
+          if (overlay) {
+            const rect = originEl ? originEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+            overlay.style.transition = 'none';
+            overlay.style.setProperty('--x', `${rect.left + rect.width / 2}px`);
+            overlay.style.setProperty('--y', `${rect.top + rect.height / 2}px`);
+            overlay.classList.remove('active', 'fade-out');
+            void overlay.offsetWidth;
+            overlay.style.transition = '';
+            overlay.classList.add('active');
+          }
+
+          await new Promise((r) => setTimeout(r, 660));
+          bootState.authenticated = true;
+          $('login-view')?.classList.add('hidden');
+          $('app-view')?.classList.remove('hidden');
+          triggerAnim($('tab-overview'));
+          loadOverviewTelemetry();
+
+          if (overlay) {
+            overlay.classList.add('fade-out');
+            setTimeout(() => {
+              overlay.style.transition = 'none';
+              overlay.classList.remove('active', 'fade-out');
+              void overlay.offsetWidth;
+              overlay.style.transition = '';
+            }, 420);
+          }
+          stageEl?.classList.remove('playing');
+          stageEl?.classList.add('hidden');
+          fieldsWrap?.classList.remove('hidden');
+        } else {
+          bootState.authenticated = true;
+          $('login-view')?.classList.add('hidden');
+          $('app-view')?.classList.remove('hidden');
+          triggerAnim($('tab-overview'));
+          loadOverviewTelemetry();
+        }
+      }
+
+      // ==================== WebAuthn（Passkey / 硬件安全密钥）工具与登录/绑定 ====================
+      function bufToB64u(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function b64uToBuf(str) {
+        const clean = String(str || '').trim();
+        const padded = clean.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((clean.length + 3) % 4);
+        const bin = atob(padded);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out.buffer;
+      }
+
+      async function loginWithWebAuthn(kind, triggerBtn) {
+        const err = $('login-err');
+        err?.classList.add('hidden');
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+          err.textContent = '当前浏览器不支持 WebAuthn / Passkey';
+          err.classList.remove('hidden');
+          return;
+        }
+        triggerBtn.disabled = true;
+        try {
+          const optRes = await api('/api/admin/webauthn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'login-options', kind }),
+          });
+          const pk = optRes.publicKey;
+          pk.challenge = b64uToBuf(pk.challenge);
+          if (Array.isArray(pk.allowCredentials)) {
+            pk.allowCredentials = pk.allowCredentials.map((c) => ({ ...c, id: b64uToBuf(c.id) }));
+          }
+          const assertion = await navigator.credentials.get({ publicKey: pk });
+          if (!assertion || !assertion.response) throw new Error('已取消密钥验证');
+
+          await api('/api/admin/webauthn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action: 'login-verify',
+              challengeToken: optRes.challengeToken,
+              id: assertion.id,
+              clientDataJSON: bufToB64u(assertion.response.clientDataJSON),
+              authenticatorData: bufToB64u(assertion.response.authenticatorData),
+              signature: bufToB64u(assertion.response.signature),
+            }),
+          });
+          await completeLoginTransition(triggerBtn);
+        } catch (ex) {
+          err.textContent = ex?.name === 'NotAllowedError' ? '已取消或超时未响应密钥验证' : (ex?.message || '密钥登录失败');
+          err.classList.remove('hidden');
+        } finally {
+          triggerBtn.disabled = false;
+        }
+      }
+
+      $('login-passkey-btn')?.addEventListener('click', (e) => loginWithWebAuthn('passkey', e.currentTarget));
+      $('login-seckey-btn')?.addEventListener('click', (e) => loginWithWebAuthn('security-key', e.currentTarget));
+
+      async function loadWebAuthnCredentials() {
+        const listEl = $('webauthn-cred-list');
+        if (!listEl || !bootState.authenticated) return;
+        try {
+          const res = await api('/api/admin/webauthn');
+          const creds = res.credentials || [];
+          if (!creds.length) {
+            listEl.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">尚未绑定任何 Passkey 或硬件安全密钥，点击上方按钮即可绑定当前设备或 USB 密钥</div>';
+            return;
+          }
+          listEl.innerHTML = '';
+          for (const c of creds) {
+            const row = document.createElement('div');
+            row.className = 'auth-cred-row';
+            const dateStr = c.createdAt ? new Date(c.createdAt).toLocaleDateString('zh-CN') : '';
+            row.innerHTML = `
+              <div class="auth-cred-left">
+                <span class="auth-cred-tag mono ${c.kind === 'security-key' ? 'usb' : ''}">${c.kind === 'security-key' ? 'USB KEY' : 'PASSKEY'}</span>
+                <div>
+                  <div class="cred-name" style="font-size:13px;color:#fff;font-weight:500;"></div>
+                  <div class="mono" style="font-size:11px;color:var(--subtle);margin-top:2px;">绑定于 ${dateStr} · ALG ${c.alg}</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-danger unbind-btn">解绑</button>`;
+            row.querySelector('.cred-name').textContent = c.name;
+            row.querySelector('.unbind-btn').addEventListener('click', async () => {
+              if (!confirm(`确定解绑「${c.name}」？`)) return;
+              try {
+                await api('/api/admin/webauthn', {
+                  method: 'DELETE',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ id: c.id }),
+                });
+                showToast('已解绑密钥');
+                loadWebAuthnCredentials();
+              } catch (ex) { showToast(ex.message, 'err'); }
+            });
+            listEl.appendChild(row);
+          }
+        } catch (ex) {
+          listEl.innerHTML = `<div style="font-size:12.5px;color:#f87171;">读取密钥失败：${escapeHtml(ex?.message || '未知错误')}</div>`;
+        }
+      }
+
+      async function registerWebAuthn(kind, btn) {
+        if (!window.PublicKeyCredential || !navigator.credentials) {
+          return showToast('当前浏览器不支持 WebAuthn / Passkey', 'err');
+        }
+        btn.disabled = true;
+        try {
+          const optRes = await api('/api/admin/webauthn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'register-options', kind }),
+          });
+          const pk = optRes.publicKey;
+          pk.challenge = b64uToBuf(pk.challenge);
+          pk.user.id = b64uToBuf(pk.user.id);
+          if (Array.isArray(pk.excludeCredentials)) {
+            pk.excludeCredentials = pk.excludeCredentials.map((c) => ({ ...c, id: b64uToBuf(c.id) }));
+          }
+          const cred = await navigator.credentials.create({ publicKey: pk });
+          if (!cred || !cred.response) throw new Error('已取消绑定');
+          const spki = typeof cred.response.getPublicKey === 'function' ? cred.response.getPublicKey() : null;
+          const alg = typeof cred.response.getPublicKeyAlgorithm === 'function' ? cred.response.getPublicKeyAlgorithm() : -7;
+          if (!spki) throw new Error('当前浏览器版本不支持导出 SPKI 公钥，请升级至新版 Chrome / Edge / Safari');
+
+          const nameInput = $('webauthn-key-name');
+          await api('/api/admin/webauthn', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action: 'register-verify',
+              challengeToken: optRes.challengeToken,
+              id: cred.id,
+              name: nameInput?.value?.trim() || '',
+              clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+              publicKeySpki: bufToB64u(spki),
+              alg,
+            }),
+          });
+          if (nameInput) nameInput.value = '';
+          showToast(kind === 'passkey' ? 'Passkey 通行密钥绑定成功' : '硬件安全密钥绑定成功');
+          loadWebAuthnCredentials();
+        } catch (ex) {
+          showToast(ex?.name === 'NotAllowedError' ? '已取消密钥绑定' : (ex?.message || '绑定失败'), 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $('bind-passkey-btn')?.addEventListener('click', (e) => registerWebAuthn('passkey', e.currentTarget));
+      $('bind-seckey-btn')?.addEventListener('click', (e) => registerWebAuthn('security-key', e.currentTarget));
+
+      async function loadGoogleAuthConfig() {
+        if (!bootState.authenticated) return;
+        try {
+          const res = await api('/api/admin/google-auth');
+          if ($('google-client-id-input')) $('google-client-id-input').value = res.clientId || '';
+          if ($('google-emails-input')) $('google-emails-input').value = res.emails || '';
+          const badge = $('google-cfg-badge');
+          if (badge) {
+            badge.textContent = res.enabled ? 'ARMED' : 'UNCONFIGURED';
+            badge.className = 'kv-v mono ' + (res.enabled ? 'ok' : 'warn');
+          }
+          const saveBtn = $('save-google-env-btn');
+          if (saveBtn && !res.canWriteEnv) {
+            saveBtn.textContent = '复制 Cloudflare Secrets 命令';
+            saveBtn.dataset.cfOnly = '1';
+          }
+        } catch {}
+      }
+
+      $('copy-origin-btn')?.addEventListener('click', () => {
+        const origin = window.location.origin;
+        navigator.clipboard?.writeText(origin);
+        showToast('已复制来源：' + origin);
+      });
+
+      $('save-google-env-btn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const clientId = $('google-client-id-input')?.value?.trim() || '';
+        const emails = $('google-emails-input')?.value?.trim() || '';
+
+        if (btn.dataset.cfOnly === '1') {
+          const cmd = `npx wrangler secret put GOOGLE_OAUTH_CLIENT_ID\n# 输入: ${clientId}\nnpx wrangler secret put ADMIN_GOOGLE_EMAILS\n# 输入: ${emails}`;
+          navigator.clipboard?.writeText(cmd);
+          showToast('线上 Workers 请用 Secrets 配置，已复制 wrangler 命令');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = '写入中...';
+        try {
+          const res = await api('/api/admin/google-auth', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ clientId, emails }),
+          });
+          bootState.googleAuthEnabled = Boolean(res.enabled);
+          bootState.googleClientId = res.enabled ? res.clientId : '';
+          const badge = $('google-cfg-badge');
+          if (badge) {
+            badge.textContent = res.enabled ? 'ARMED' : 'UNCONFIGURED';
+            badge.className = 'kv-v mono ' + (res.enabled ? 'ok' : 'warn');
+          }
+          showToast(res.enabled ? '已写入 .env 并立即生效' : '已清空配置并写入 .env');
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '保存并写入 .env';
+        }
+      });
+
+      // ==================== Chrome 已登录谷歌账号免密登录（Google One Tap / FedCM） ====================
+      let gsiInitialized = false;
+      function ensureGsiLoaded() {
+        return new Promise((resolve, reject) => {
+          if (window.google?.accounts?.id) return resolve(window.google.accounts.id);
+          const s = document.createElement('script');
+          s.src = 'https://accounts.google.com/gsi/client';
+          s.async = true;
+          s.defer = true;
+          s.onload = () => (window.google?.accounts?.id ? resolve(window.google.accounts.id) : reject(new Error('Google Identity 加载失败')));
+          s.onerror = () => reject(new Error('无法连接 Google 登录服务（请检查网络环境）'));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function handleGoogleCredentialResponse(response) {
+        const err = $('login-err');
+        err?.classList.add('hidden');
+        if (!response?.credential) return;
+        try {
+          await api('/api/admin/google-auth', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ credential: response.credential }),
+          });
+          await completeLoginTransition($('login-google-btn'));
+        } catch (ex) {
+          if (err) {
+            err.textContent = ex?.message || '谷歌账号验证失败';
+            err.classList.remove('hidden');
+          }
+        }
+      }
+
+      const isFirefoxOrSafari = /Firefox\/|Safari\//i.test(navigator.userAgent) && !/Chrome\/|Chromium\/|Edg\//i.test(navigator.userAgent);
+
+      function mountNativeGoogleIcon(gsi) {
+        const nativeWrap = $('google-native-icon');
+        const customBtn = $('login-google-btn');
+        if (!nativeWrap || nativeWrap.childElementCount > 0) return;
+        gsi.renderButton(nativeWrap, {
+          type: 'icon',
+          theme: 'filled_black',
+          size: 'large',
+          shape: 'square',
+        });
+        nativeWrap.classList.remove('hidden');
+        customBtn?.classList.add('hidden');
+      }
+
+      async function initGoogleOneTap(triggerPrompt = false) {
+        if (!bootState.googleAuthEnabled || !bootState.googleClientId) return;
+        try {
+          const gsi = await ensureGsiLoaded();
+          if (!gsiInitialized) {
+            gsi.initialize({
+              client_id: bootState.googleClientId,
+              callback: handleGoogleCredentialResponse,
+              auto_select: false,
+              cancel_on_tap_outside: true,
+              use_fedcm_for_prompt: !isFirefoxOrSafari,
+              ux_mode: 'popup',
+            });
+            gsiInitialized = true;
+          }
+          // Firefox / Safari 启用增强跟踪保护时会拦截 One Tap，直接挂载官方图标弹窗按钮确保 100% 可用
+          if (isFirefoxOrSafari) {
+            mountNativeGoogleIcon(gsi);
+            return;
+          }
+          if (triggerPrompt) {
+            gsi.prompt((notification) => {
+              if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+                mountNativeGoogleIcon(gsi);
+              }
+            });
+          }
+        } catch (ex) {
+          if (triggerPrompt) {
+            const err = $('login-err');
+            if (err) {
+              err.textContent = ex?.message || 'Google 登录服务加载失败';
+              err.classList.remove('hidden');
+            }
+          }
+        }
+      }
+
+      $('login-google-btn')?.addEventListener('click', () => {
+        const err = $('login-err');
+        if (!bootState.googleAuthEnabled) {
+          err.textContent = '请先在 .env 或 Cloudflare Secrets 配置 GOOGLE_OAUTH_CLIENT_ID 与 ADMIN_GOOGLE_EMAILS';
+          err.classList.remove('hidden');
+          return;
+        }
+        err?.classList.add('hidden');
+        initGoogleOneTap(true);
+      });
+
+      if (!bootState.authenticated && bootState.googleAuthEnabled) {
+        setTimeout(() => initGoogleOneTap(!isFirefoxOrSafari), 450);
+      }
+
+      $('logout-btn')?.addEventListener('click', async () => {
+        await fetch('/api/admin/auth', { method: 'DELETE' });
+        location.replace('/admin');
+      });
+
+      $('revoke-all-btn')?.addEventListener('click', async () => {
+        if (!confirm('确认注销所有已登录设备的后台会话？')) return;
+        await fetch('/api/admin/auth?all=1', { method: 'DELETE' });
+        location.replace('/admin');
+      });
+
+      let albumIndexHideTimer = null;
+      let albumIndexingActive = false;
+
+      function setNavAlbumProgress(visible, text = '', pct = 0, isDone = false) {
+        const pill = $('nav-album-progress');
+        const txtEl = $('nav-album-progress-text');
+        const fillEl = $('nav-album-progress-fill');
+        if (!pill) return;
+        if (albumIndexHideTimer) {
+          clearTimeout(albumIndexHideTimer);
+          albumIndexHideTimer = null;
+        }
+        if (!visible) {
+          pill.classList.add('hidden');
+          pill.classList.remove('is-done');
+          return;
+        }
+        pill.classList.remove('hidden');
+        pill.classList.toggle('is-done', Boolean(isDone));
+        if (txtEl) txtEl.textContent = text;
+        if (fillEl) fillEl.style.width = `${Math.max(4, Math.min(100, pct))}%`;
+        if (isDone) {
+          albumIndexHideTimer = setTimeout(() => {
+            pill.classList.add('hidden');
+            pill.classList.remove('is-done');
+          }, 4200);
+        }
+      }
+
+      async function runIncrementalAlbumIndex() {
+        if (albumIndexingActive) return null;
+        albumIndexingActive = true;
+        let cursor = null;
+        let page = 1;
+        let totalCount = 0;
+        let modeTag = 'CF KV';
+        const logEl = $('sys-log');
+
+        try {
+          setNavAlbumProgress(true, '全相册增量索引 · 连接第 1 页...', 10, false);
+          while (page <= 30) {
+            const res = await api('/api/admin/system', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ action: 'refresh-albums-step', cursor, page }),
+            });
+            const r = res.result || {};
+            modeTag = r.backend === 'cloudflare-kv' ? 'CF KV' : 'LOCAL';
+            if (r.albums === 'unconfigured') {
+              setNavAlbumProgress(false);
+              return { modeTag, status: 'unconfigured', totalCount: 0, pages: 0 };
+            }
+            totalCount = Number(r.totalCount) || totalCount;
+            const done = Boolean(r.done || !r.nextCursor);
+            const pct = done ? 100 : Math.min(92, 16 + page * 16);
+            setNavAlbumProgress(
+              true,
+              done
+                ? `全相册索引完成 · 共 ${totalCount} 张`
+                : `相册增量索引 · 第 ${page} 页 · 已收录 ${totalCount} 张`,
+              pct,
+              done
+            );
+            if ($('kv-albums-status')) {
+              $('kv-albums-status').textContent = done
+                ? `${totalCount} 张 · 刚刚同步`
+                : `索引中 (${totalCount} 张 · P${page})`;
+            }
+            if (logEl) {
+              logEl.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${modeTag} ALBUMS P${page} · +${r.batchCount || 0} (累计 ${totalCount} 张)${done ? ' · DONE' : ' ...'}`;
+            }
+            if (done) {
+              return { modeTag, status: `ok(${totalCount})`, totalCount, pages: page };
+            }
+            cursor = r.nextCursor;
+            page++;
+          }
+          setNavAlbumProgress(true, `全相册索引完成 · 共 ${totalCount} 张`, 100, true);
+          return { modeTag, status: `ok(${totalCount})`, totalCount, pages: page };
+        } finally {
+          albumIndexingActive = false;
+        }
+      }
+
+      document.querySelectorAll('[data-sys-action]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const action = btn.getAttribute('data-sys-action');
+          btn.disabled = true;
+          try {
+            const parts = [];
+            let modeTag = 'CF KV';
+            if (action === 'refresh-earth' || action === 'refresh-all') {
+              const res = await api('/api/admin/system', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action: 'refresh-earth' }),
+              });
+              const r = res.result || {};
+              modeTag = r.backend === 'cloudflare-kv' ? 'CF KV' : 'LOCAL';
+              if (r.earth !== undefined) parts.push('earth:' + r.earth);
+            }
+            if (action === 'refresh-albums' || action === 'refresh-all') {
+              const albumRes = await runIncrementalAlbumIndex();
+              if (albumRes) {
+                modeTag = albumRes.modeTag;
+                parts.push('albums:' + albumRes.status);
+              }
+            }
+            if (action !== 'refresh-earth' && action !== 'refresh-albums' && action !== 'refresh-all') {
+              const res = await api('/api/admin/system', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action }),
+              });
+              const r = res.result || {};
+              modeTag = r.backend === 'cloudflare-kv' ? 'CF KV' : 'LOCAL';
+              parts.push('done');
+            }
+            showToast(`同步完成（${modeTag}）`);
+            const logEl = $('sys-log');
+            if (logEl) {
+              logEl.textContent = `[${new Date().toLocaleTimeString('zh-CN', { hour12: false })}] ${modeTag} OK · ${parts.join(' · ') || 'done'}`;
+            }
+            loadOverviewTelemetry();
+          } catch (ex) {
+            setNavAlbumProgress(false);
+            showToast(ex.message, 'err');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      // ==================== 轻量 YAML Frontmatter 解析与序列化 ====================
+      function unquote(s) {
+        const t = String(s || '').trim();
+        if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+          return t.slice(1, -1).replace(/\\"/g, '"');
+        }
+        return t;
+      }
+
+      function parseFrontmatter(raw) {
+        const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+        if (!m) return { fm: {}, body: raw };
+        const yaml = m[1];
+        const body = m[2] || '';
+        const fm = {};
+        const lines = yaml.split(/\r?\n/);
+        let curArrKey = null;
+        let curObjListKey = null;
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line.trim() || line.trim().startsWith('#')) continue;
+
+          // 对象数组项（如 comments: - user: ...）
+          const objItem = line.match(/^\s+-\s+([a-zA-Z0-9_]+):\s*(.*)$/);
+          if (objItem && (curArrKey || curObjListKey)) {
+            const k = curObjListKey || curArrKey;
+            curObjListKey = k;
+            curArrKey = null;
+            if (!Array.isArray(fm[k])) fm[k] = [];
+            fm[k].push({ [objItem[1]]: unquote(objItem[2]) });
+            continue;
+          }
+          const objProp = line.match(/^\s{4,}([a-zA-Z0-9_]+):\s*(.*)$/);
+          if (objProp && curObjListKey && Array.isArray(fm[curObjListKey]) && fm[curObjListKey].length) {
+            fm[curObjListKey][fm[curObjListKey].length - 1][objProp[1]] = unquote(objProp[2]);
+            continue;
+          }
+
+          // 普通字符串数组项
+          const arrItem = line.match(/^\s+-\s+(.*)$/);
+          if (arrItem && curArrKey) {
+            if (!Array.isArray(fm[curArrKey])) fm[curArrKey] = [];
+            fm[curArrKey].push(unquote(arrItem[1]));
+            continue;
+          }
+
+          const kv = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+          if (!kv) continue;
+          curArrKey = null;
+          curObjListKey = null;
+          const key = kv[1];
+          const val = kv[2].trim();
+
+          if (val === '') {
+            fm[key] = [];
+            curArrKey = key;
+          } else if (val.startsWith('[') && val.endsWith(']')) {
+            const inner = val.slice(1, -1).trim();
+            fm[key] = inner ? inner.split(',').map((x) => unquote(x)).filter(Boolean) : [];
+          } else if (val === 'true' || val === 'false') {
+            fm[key] = val === 'true';
+          } else if (/^\d+$/.test(val) && key === 'order') {
+            fm[key] = Number(val);
+          } else {
+            fm[key] = unquote(val);
+          }
+        }
+        return { fm, body };
+      }
+
+      function serializeFrontmatter(fm, body) {
+        const lines = ['---'];
+        for (const [k, v] of Object.entries(fm)) {
+          if (v === undefined || v === null) continue;
+          if (Array.isArray(v)) {
+            if (!v.length) {
+              lines.push(`${k}: []`);
+            } else if (typeof v[0] === 'object') {
+              lines.push(`${k}:`);
+              for (const item of v) {
+                const entries = Object.entries(item);
+                entries.forEach(([ek, ev], idx) => {
+                  const esc = String(ev ?? '').replace(/"/g, '\\"');
+                  lines.push(idx === 0 ? `  - ${ek}: "${esc}"` : `    ${ek}: "${esc}"`);
+                });
+              }
+            } else {
+              lines.push(`${k}:`);
+              for (const item of v) {
+                lines.push(`  - "${String(item).replace(/"/g, '\\"')}"`);
+              }
+            }
+          } else if (typeof v === 'boolean' || typeof v === 'number') {
+            lines.push(`${k}: ${v}`);
+          } else {
+            const str = String(v);
+            if (k === 'pubDate' && /^\d{4}-\d{2}-\d{2}/.test(str)) {
+              lines.push(`${k}: ${str}`);
+            } else {
+              lines.push(`${k}: "${str.replace(/"/g, '\\"')}"`);
+            }
+          }
+        }
+        lines.push('---', '');
+        return lines.join('\n') + (body || '');
+      }
+
+      // ==================== 轻量安全 Markdown 实时预览 ====================
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function escapeAttr(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function encodePathSegments(pathStr) {
+        return String(pathStr || '')
+          .split('/')
+          .map((seg) => {
+            if (!seg) return '';
+            try { return encodeURIComponent(decodeURIComponent(seg)); }
+            catch { return encodeURIComponent(seg); }
+          })
+          .join('/');
+      }
+
+      function resolvePreviewMediaUrl(rawUrl) {
+        const u = String(rawUrl || '').trim();
+        if (!u) return '';
+        if (bootState.platform === 'cloudflare' && /^\/(music|moments|images|uploads|posts)\//i.test(u)) {
+          const base = String(bootState.r2PublicBase || '').replace(/\/+$/, '');
+          if (base) return `${base}${encodePathSegments(u)}`;
+          if (bootState.r2Available) return `/api/admin/media?raw=${encodeURIComponent(u.replace(/^\/+/, ''))}`;
+        }
+        return u;
+      }
+
+      function getR2FallbackUrl(rawUrl) {
+        if (!bootState.r2Available) return '';
+        const u = String(rawUrl || '').trim();
+        let key = '';
+        if (/^\/(music|moments|images|uploads|posts)\//i.test(u)) {
+          key = u.replace(/^\/+/, '');
+        } else if (bootState.r2PublicBase && u.startsWith(bootState.r2PublicBase + '/')) {
+          key = u.slice(bootState.r2PublicBase.length + 1);
+          try { key = decodeURIComponent(key); } catch {}
+        }
+        if (!key) return '';
+        return `/api/admin/media?raw=${encodeURIComponent(key)}`;
+      }
+
+      function buildR2ImgFallback(rawUrl) {
+        const fallback = getR2FallbackUrl(rawUrl);
+        return fallback ? ` data-r2-fb="${escapeAttr(fallback)}"` : '';
+      }
+
+      document.addEventListener('error', (ev) => {
+        const el = ev.target;
+        if (!el || el.tagName !== 'IMG' || !el.dataset) return;
+        if (el.dataset.r2Fb && !el.dataset.fbTried) {
+          el.dataset.fbTried = '1';
+          el.src = el.dataset.r2Fb;
+        } else if (el.dataset.localFb && !el.dataset.localFbTried) {
+          el.dataset.localFbTried = '1';
+          el.src = el.dataset.localFb;
+        }
+      }, true);
+
+      function renderMarkdownPreview(md) {
+        let html = escapeHtml(md || '');
+        html = html.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
+        html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+        html = html.replace(/^## (.*)$/gm, '<h2>$1</h2>');
+        html = html.replace(/^# (.*)$/gm, '<h1>$1</h1>');
+        html = html.replace(/^&gt; (.*)$/gm, '<blockquote>$1</blockquote>');
+        html = html.replace(/^---$/gm, '<hr style="border:none;border-top:1px solid rgba(255,255,255,0.12);margin:14px 0;" />');
+        html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${escapeAttr(resolvePreviewMediaUrl(url))}" alt="${alt}"${buildR2ImgFallback(url)} />`);
+        html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawHref) => {
+          const href = String(rawHref || '').trim();
+          const safeHref = /^(https?:\/\/|mailto:|\/|#)/i.test(href) ? href : '#';
+          return `<a href="${escapeAttr(safeHref)}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;">${label}</a>`;
+        });
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+        html = html.replace(/^\- (.*)$/gm, '<li>$1</li>');
+        html = html.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+        html = html.replace(/\n{2,}/g, '</p><p>');
+        return '<p>' + html.replace(/\n/g, '<br/>') + '</p>';
+      }
+
+      function syncVisualToRaw() {
+        if (state.tab === 'config') return;
+        $('raw-textarea').value = serializeFrontmatter(state.fm, state.body);
+        if (state.editorMode === 'split') {
+          $('visual-preview').innerHTML = renderMarkdownPreview(state.body);
+        }
+        if (state.tab === 'music') {
+          syncMusicStudioFromFm(false);
+        }
+        state.dirty = true;
+      }
+
+      // ==================== 按集合动态渲染可视化表单 ====================
+      const SCHEMAS = {
+        posts: [
+          { key: 'title', label: '文章标题', type: 'text', full: true },
+          { key: 'subtitle', label: '副标题', type: 'text' },
+          { key: 'category', label: '分类', type: 'text' },
+          { key: 'pubDate', label: '发布日期', type: 'date' },
+          { key: 'readTime', label: '阅读时长', type: 'text', placeholder: '5 min read' },
+          { key: 'cover', label: '封面图 URL', type: 'image', full: true },
+          { key: 'description', label: '摘要简介', type: 'text', full: true },
+          { key: 'tags', label: '标签（回车添加）', type: 'tags', full: true },
+          { key: 'draft', label: '草稿状态（勾选后不公开）', type: 'bool' },
+        ],
+        moments: [
+          { key: 'title', label: '时刻标题', type: 'text', full: true },
+          { key: 'subtitle', label: '副标题 / 心情短句', type: 'text', full: true },
+          { key: 'time', label: '完整时间', type: 'text', placeholder: '2026年12月13日 18:30' },
+          { key: 'location', label: '地点', type: 'text' },
+          { key: 'month', label: '月份（如 12月）', type: 'text' },
+          { key: 'day', label: '日期（如 13）', type: 'text' },
+          { key: 'thumbnail', label: '封面缩略图 URL', type: 'image', full: true },
+          { key: 'images', label: '九宫格配图列表（输入 URL 回车添加）', type: 'images', full: true },
+          { key: 'likes', label: '点赞列表', type: 'tags', full: true },
+        ],
+        notes: [
+          { key: 'title', label: '标题 / 出处', type: 'text' },
+          { key: 'author', label: '作者', type: 'text' },
+          { key: 'category', label: '分类', type: 'text' },
+          { key: 'quote', label: '摘录金句', type: 'text', full: true },
+        ],
+        music: [
+          { key: 'title', label: '歌曲名称', type: 'text' },
+          { key: 'artist', label: '歌手', type: 'text' },
+          { key: 'album', label: '专辑名', type: 'text' },
+          { key: 'audioUrl', label: '音频文件 URL（支持在线试听）', type: 'audio', full: true },
+          { key: 'lyricUrl', label: 'LRC 歌词 URL', type: 'text', full: true },
+          { key: 'coverUrl', label: '专辑封面 URL', type: 'image', full: true },
+        ],
+        friends: [
+          { key: 'name', label: '站点名称', type: 'text' },
+          { key: 'order', label: '排序权重（越小越靠前）', type: 'number' },
+          { key: 'url', label: '网站链接', type: 'text', full: true },
+          { key: 'avatar', label: '头像 URL', type: 'image', full: true },
+          { key: 'description', label: '一句话介绍', type: 'text', full: true },
+        ],
+      };
+
+      function renderVisualForm() {
+        const container = $('fm-form');
+        const schema = SCHEMAS[state.tab];
+        if (!schema) {
+          container.innerHTML = '';
+          return;
+        }
+        container.innerHTML = '';
+
+        for (const field of schema) {
+          const wrap = document.createElement('div');
+          wrap.className = 'fm-field' + (field.full ? ' full' : '');
+          const label = document.createElement('label');
+          label.className = 'fm-label';
+          label.textContent = field.label;
+          wrap.appendChild(label);
+
+          const curVal = state.fm[field.key];
+
+          if (field.type === 'bool') {
+            const row = document.createElement('label');
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = Boolean(curVal);
+            cb.addEventListener('change', () => {
+              state.fm[field.key] = cb.checked;
+              syncVisualToRaw();
+            });
+            row.append(cb, document.createTextNode(cb.checked ? '草稿（隐藏）' : '已发布'));
+            cb.addEventListener('change', () => {
+              row.lastChild.textContent = cb.checked ? '草稿（隐藏）' : '已发布';
+            });
+            wrap.appendChild(row);
+          } else if (field.type === 'tags') {
+            const arr = Array.isArray(curVal) ? [...curVal] : [];
+            const box = document.createElement('div');
+            box.className = 'tag-box';
+            const renderChips = () => {
+              box.innerHTML = '';
+              arr.forEach((tag, idx) => {
+                const chip = document.createElement('span');
+                chip.className = 'tag-chip';
+                chip.textContent = tag;
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.textContent = '×';
+                rm.addEventListener('click', () => {
+                  arr.splice(idx, 1);
+                  state.fm[field.key] = [...arr];
+                  syncVisualToRaw();
+                  renderChips();
+                });
+                chip.appendChild(rm);
+                box.appendChild(chip);
+              });
+              const inp = document.createElement('input');
+              inp.className = 'tag-input';
+              inp.placeholder = '输入后按回车...';
+              inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const v = inp.value.trim();
+                  if (v) {
+                    arr.push(v);
+                    state.fm[field.key] = [...arr];
+                    syncVisualToRaw();
+                    renderChips();
+                  }
+                }
+              });
+              box.appendChild(inp);
+            };
+            renderChips();
+            wrap.appendChild(box);
+          } else if (field.type === 'images') {
+            const arr = Array.isArray(curVal) ? [...curVal] : [];
+            const addRow = document.createElement('div');
+            addRow.style.cssText = 'display:flex;gap:8px;';
+            const inp = document.createElement('input');
+            inp.className = 'fm-input';
+            inp.placeholder = '粘贴图片路径或外链 URL，按回车或点击添加...';
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'btn';
+            addBtn.textContent = '添加';
+            addRow.append(inp, addBtn);
+            const strip = document.createElement('div');
+            strip.className = 'img-strip';
+            const renderStrip = () => {
+              strip.innerHTML = '';
+              arr.forEach((url, idx) => {
+                const tile = document.createElement('div');
+                tile.className = 'img-tile';
+                const img = document.createElement('img');
+                img.src = resolvePreviewMediaUrl(url);
+                img.alt = '';
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                const fbUrl = getR2FallbackUrl(url);
+                if (fbUrl) img.dataset.r2Fb = fbUrl;
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.textContent = '×';
+                rm.addEventListener('click', () => {
+                  arr.splice(idx, 1);
+                  state.fm[field.key] = [...arr];
+                  syncVisualToRaw();
+                  renderStrip();
+                });
+                tile.append(img, rm);
+                strip.appendChild(tile);
+              });
+            };
+            const doAdd = () => {
+              const v = inp.value.trim();
+              if (!v) return;
+              arr.push(v);
+              inp.value = '';
+              state.fm[field.key] = [...arr];
+              syncVisualToRaw();
+              renderStrip();
+            };
+            addBtn.addEventListener('click', doAdd);
+            inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } });
+            renderStrip();
+            wrap.append(addRow, strip);
+          } else if (field.type === 'image' || field.type === 'audio') {
+            const inp = document.createElement('input');
+            inp.className = 'fm-input';
+            inp.value = curVal || '';
+            inp.placeholder = field.type === 'audio' ? '/music/xxx.m4a 或 https://...' : 'https://... 或 /images/...';
+            const prev = document.createElement('div');
+            prev.className = 'preview-mini';
+            const updatePrev = () => {
+              const v = inp.value.trim();
+              prev.classList.toggle('hidden', !v);
+              if (!v) return;
+              const resolvedV = resolvePreviewMediaUrl(v);
+              if (field.type === 'image') {
+                prev.innerHTML = `<img src="${escapeAttr(resolvedV)}" alt=""${buildR2ImgFallback(v)} /><span style="font-size:12px;color:var(--muted);word-break:break-all;">${escapeHtml(v)}</span>`;
+              } else {
+                prev.innerHTML = `<audio controls src="${escapeAttr(resolvedV)}" style="width:100%;height:34px;"></audio>`;
+              }
+            };
+            inp.addEventListener('input', () => {
+              state.fm[field.key] = inp.value;
+              syncVisualToRaw();
+              updatePrev();
+            });
+            updatePrev();
+            wrap.append(inp, prev);
+          } else {
+            const inp = document.createElement('input');
+            inp.className = 'fm-input';
+            inp.type = field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text';
+            inp.placeholder = field.placeholder || '';
+            inp.value = field.type === 'date' && curVal ? String(curVal).slice(0, 10) : (curVal ?? '');
+            inp.addEventListener('input', () => {
+              state.fm[field.key] = field.type === 'number' ? Number(inp.value || 0) : inp.value;
+              syncVisualToRaw();
+            });
+            wrap.appendChild(inp);
+          }
+
+          container.appendChild(wrap);
+        }
+
+        const hasBody = ['posts', 'moments', 'notes'].includes(state.tab);
+        $('md-box').classList.toggle('hidden', !hasBody);
+        $('visual-body').value = state.body || '';
+        $('visual-preview').innerHTML = renderMarkdownPreview(state.body || '');
+
+        const isMusic = state.tab === 'music';
+        $('music-studio')?.classList.toggle('hidden', !isMusic);
+        if (isMusic) {
+          syncMusicStudioFromFm(true);
+        } else {
+          const aud = $('music-audio');
+          if (aud && !aud.paused) aud.pause();
+        }
+      }
+
+      // ==================== 音乐试听与 LRC 歌词同步编辑器 ====================
+      let musicLrcLines = [];
+      let musicLrcMeta = { url: '', sha: '', writable: false, backend: 'none' };
+      let activeLrcIdx = -1;
+
+      function formatLrcTs(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const mins = Math.floor(s / 60);
+        const rem = s - mins * 60;
+        const whole = Math.floor(rem);
+        const cs = Math.floor((rem - whole) * 100);
+        return `[${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(cs).padStart(2, '0')}]`;
+      }
+
+      function parseLrcText(raw) {
+        const lines = [];
+        const rawLines = String(raw || '').split(/\r?\n/);
+        const tsRe = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+        for (const line of rawLines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          if (/^\[(ti|ar|al|by|offset):/i.test(trimmed)) continue;
+          const matches = [...trimmed.matchAll(tsRe)];
+          const text = trimmed.replace(tsRe, '').trim();
+          if (matches.length > 0) {
+            for (const m of matches) {
+              const min = parseInt(m[1], 10);
+              const sec = parseInt(m[2], 10);
+              const msRaw = m[3] || '0';
+              const frac = msRaw.length === 3 ? parseInt(msRaw, 10) / 1000 : parseInt(msRaw.padEnd(2, '0'), 10) / 100;
+              const time = min * 60 + sec + frac;
+              lines.push({ time, ts: formatLrcTs(time), text: text || '♪', untimed: false });
+            }
+          } else {
+            lines.push({ time: null, ts: '无时间戳', text: trimmed, untimed: true });
+          }
+        }
+        lines.sort((a, b) => {
+          if (a.time === null && b.time === null) return 0;
+          if (a.time === null) return 1;
+          if (b.time === null) return -1;
+          return a.time - b.time;
+        });
+        return lines;
+      }
+
+      function renderMusicLrcPreview() {
+        const box = $('music-lrc-preview');
+        const stats = $('music-lrc-stats');
+        if (!box) return;
+        musicLrcLines = parseLrcText($('music-lrc-editor')?.value || '');
+        const timedCount = musicLrcLines.filter((l) => !l.untimed).length;
+        const untimedCount = musicLrcLines.length - timedCount;
+        if (stats) {
+          stats.textContent = untimedCount > 0 ? `${timedCount} 定时 · ${untimedCount} 行缺时间戳` : `${timedCount} 行定时歌词`;
+        }
+        if (!musicLrcLines.length) {
+          box.innerHTML = '<div style="padding:18px 8px;font-size:12.5px;color:var(--subtle);">暂无歌词内容，可在右侧直接输入或粘贴 LRC 歌词</div>';
+          activeLrcIdx = -1;
+          return;
+        }
+        box.innerHTML = '';
+        musicLrcLines.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'lrc-line' + (item.untimed ? ' warn' : '');
+          row.dataset.lrcIdx = String(idx);
+          const tsSpan = document.createElement('span');
+          tsSpan.className = 'lrc-ts mono';
+          tsSpan.textContent = item.ts;
+          const txtSpan = document.createElement('span');
+          txtSpan.textContent = item.text;
+          row.appendChild(tsSpan);
+          row.appendChild(txtSpan);
+          row.addEventListener('click', () => {
+            const aud = $('music-audio');
+            if (aud && item.time !== null) {
+              aud.currentTime = item.time;
+              aud.play().catch(() => {});
+            }
+          });
+          box.appendChild(row);
+        });
+        activeLrcIdx = -1;
+      }
+
+      async function loadMusicLyrics(lyricUrl) {
+        const ed = $('music-lrc-editor');
+        const st = $('music-lrc-status');
+        const saveBtn = $('music-save-lrc-btn');
+        if (!ed || !st) return;
+        const url = String(lyricUrl || '').trim();
+        musicLrcMeta = { url, sha: '', writable: false, backend: 'none' };
+        if (!url) {
+          ed.value = '';
+          st.textContent = 'LRC 歌词编辑 · 未填写 lyricUrl';
+          if (saveBtn) saveBtn.disabled = true;
+          renderMusicLrcPreview();
+          return;
+        }
+        st.textContent = '正在读取歌词...';
+        try {
+          const res = await api('/api/admin/lyrics?url=' + encodeURIComponent(url));
+          musicLrcMeta = {
+            url,
+            sha: res.sha || '',
+            writable: Boolean(res.writable),
+            backend: res.backend || 'none',
+          };
+          ed.value = res.content || '';
+          const modeLabel =
+            res.backend === 'local'
+              ? '本地可写'
+              : res.backend === 'github'
+                ? 'GitHub 可写'
+                : res.backend === 'r2'
+                  ? 'R2 可写'
+                  : '外链只读预览';
+          st.textContent = `LRC 歌词编辑 · ${modeLabel}${res.exists === false ? '（新文件，保存即创建）' : ''}`;
+          if (saveBtn) saveBtn.disabled = !res.writable;
+          renderMusicLrcPreview();
+        } catch (ex) {
+          st.textContent = '读取歌词失败：' + ex.message;
+          if (saveBtn) saveBtn.disabled = true;
+          renderMusicLrcPreview();
+        }
+      }
+
+      function syncMusicStudioFromFm(shouldReloadLyrics = false) {
+        const titleEl = $('music-preview-title');
+        const subEl = $('music-preview-sub');
+        const coverBox = $('music-cover-box');
+        const aud = $('music-audio');
+        const title = state.fm.title || state.currentFile || '未命名曲目';
+        const artist = state.fm.artist || '未知歌手';
+        const album = state.fm.album ? ' · ' + state.fm.album : '';
+        if (titleEl) titleEl.textContent = title;
+        if (subEl) subEl.textContent = `${artist}${album}`;
+        if (coverBox) {
+          if (state.fm.coverUrl) {
+            const covSrc = resolvePreviewMediaUrl(state.fm.coverUrl);
+            coverBox.innerHTML = `<img src="${escapeAttr(covSrc)}" alt=""${buildR2ImgFallback(state.fm.coverUrl)} />`;
+          } else {
+            coverBox.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+          }
+        }
+        if (aud) {
+          const nextSrc = resolvePreviewMediaUrl(state.fm.audioUrl || '');
+          if (aud.getAttribute('data-src') !== nextSrc) {
+            aud.setAttribute('data-src', nextSrc);
+            aud.src = nextSrc;
+          }
+        }
+        if (shouldReloadLyrics || musicLrcMeta.url !== String(state.fm.lyricUrl || '').trim()) {
+          loadMusicLyrics(state.fm.lyricUrl || '');
+        }
+      }
+
+      $('music-audio')?.addEventListener('timeupdate', () => {
+        const aud = $('music-audio');
+        if (!aud) return;
+        const t = aud.currentTime || 0;
+        if ($('music-time-pill')) $('music-time-pill').textContent = formatLrcTs(t);
+        let found = -1;
+        for (let i = 0; i < musicLrcLines.length; i++) {
+          const ln = musicLrcLines[i];
+          if (ln.time !== null && ln.time <= t + 0.08) found = i;
+        }
+        if (found !== activeLrcIdx) {
+          activeLrcIdx = found;
+          const box = $('music-lrc-preview');
+          if (!box) return;
+          box.querySelectorAll('.lrc-line.active').forEach((el) => el.classList.remove('active'));
+          if (found >= 0) {
+            const activeEl = box.querySelector(`[data-lrc-idx="${found}"]`);
+            if (activeEl) {
+              activeEl.classList.add('active');
+              activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+          }
+        }
+      });
+
+      $('music-lrc-editor')?.addEventListener('input', () => {
+        renderMusicLrcPreview();
+      });
+
+      $('music-insert-ts-btn')?.addEventListener('click', () => {
+        const aud = $('music-audio');
+        const ed = $('music-lrc-editor');
+        if (!ed) return;
+        const ts = formatLrcTs(aud ? aud.currentTime : 0);
+        const start = ed.selectionStart || 0;
+        const end = ed.selectionEnd || 0;
+        ed.value = ed.value.slice(0, start) + ts + ed.value.slice(end);
+        ed.focus();
+        ed.setSelectionRange(start + ts.length, start + ts.length);
+        renderMusicLrcPreview();
+      });
+
+      $('music-reload-lrc-btn')?.addEventListener('click', () => {
+        loadMusicLyrics(state.fm.lyricUrl || '');
+      });
+
+      $('music-save-lrc-btn')?.addEventListener('click', async () => {
+        const btn = $('music-save-lrc-btn');
+        const url = String(state.fm.lyricUrl || '').trim();
+        if (!url) return showToast('请先填写 LRC 歌词 URL', 'err');
+        btn.disabled = true;
+        btn.textContent = '保存中...';
+        try {
+          const res = await api('/api/admin/lyrics', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              url,
+              content: $('music-lrc-editor').value,
+              sha: musicLrcMeta.sha || undefined,
+            }),
+          });
+          if (res.sha) musicLrcMeta.sha = res.sha;
+          showToast('歌词已保存：' + (res.path || url));
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '保存歌词';
+        }
+      });
+
+      // Markdown 快捷工具栏
+      $('md-toolbar')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.tb-btn');
+        if (!btn) return;
+        const ta = $('visual-body');
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const sel = ta.value.slice(start, end) || '文字';
+        const map = {
+          h2: `\n## ${sel}\n`,
+          h3: `\n### ${sel}\n`,
+          bold: `**${sel}**`,
+          italic: `*${sel}*`,
+          quote: `\n> ${sel}\n`,
+          code: `\`${sel}\``,
+          fence: `\n\`\`\`js\n${sel}\n\`\`\`\n`,
+          math: `$${sel}$`,
+          link: `[${sel}](https://)`,
+          img: `![描述](https://)`,
+          list: `\n- ${sel}\n`,
+          hr: `\n---\n`,
+        };
+        const insert = map[btn.getAttribute('data-md')] || '';
+        ta.value = ta.value.slice(0, start) + insert + ta.value.slice(end);
+        ta.focus();
+        state.body = ta.value;
+        syncVisualToRaw();
+      });
+
+      $('visual-body')?.addEventListener('input', () => {
+        state.body = $('visual-body').value;
+        syncVisualToRaw();
+      });
+
+      $('raw-textarea')?.addEventListener('input', () => {
+        state.dirty = true;
+      });
+
+      function applyEditorMode(mode) {
+        const isConfig = state.tab === 'config';
+        if (isConfig && mode === 'split') mode = 'visual';
+        state.editorMode = mode;
+
+        if ($('seg-btn-visual')) $('seg-btn-visual').textContent = isConfig ? '可视化向导' : '可视化编辑';
+        if ($('seg-btn-split')) $('seg-btn-split').classList.toggle('hidden', isConfig);
+
+        document.querySelectorAll('#mode-switch .seg-btn').forEach((b) =>
+          b.classList.toggle('active', b.getAttribute('data-mode') === mode)
+        );
+
+        if (isConfig) {
+          $('visual-pane').classList.add('hidden');
+          if (mode === 'raw') {
+            if (state.cfg) $('raw-textarea').value = serializeConfigTs(state.cfg);
+            $('config-gui-pane').classList.add('hidden');
+            $('raw-textarea').classList.remove('hidden');
+            triggerAnim($('raw-textarea'));
+          } else {
+            const parsed = parseConfigTs($('raw-textarea').value);
+            if (!parsed) {
+              showToast('源码含自定义语法，已保留在纯源码模式', 'err');
+              return applyEditorMode('raw');
+            }
+            state.cfg = parsed;
+            $('raw-textarea').classList.add('hidden');
+            $('config-gui-pane').classList.remove('hidden');
+            renderConfigGui();
+            triggerAnim($('config-gui-pane'));
+          }
+          return;
+        }
+
+        $('config-gui-pane').classList.add('hidden');
+        if (mode === 'raw') {
+          $('visual-pane').classList.add('hidden');
+          $('raw-textarea').classList.remove('hidden');
+          triggerAnim($('raw-textarea'));
+        } else {
+          if ($('raw-textarea').value) {
+            const parsed = parseFrontmatter($('raw-textarea').value);
+            state.fm = parsed.fm;
+            state.body = parsed.body;
+          }
+          $('raw-textarea').classList.add('hidden');
+          $('visual-pane').classList.remove('hidden');
+          $('md-split').classList.toggle('with-preview', mode === 'split');
+          $('visual-preview').classList.toggle('hidden', mode !== 'split');
+          renderVisualForm();
+          triggerAnim($('visual-pane'));
+        }
+      }
+
+      $('mode-switch')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        applyEditorMode(btn.getAttribute('data-mode'));
+      });
+
+      // ==================== 文件列表与读写 ====================
+      function todayParts() {
+        const d = new Date();
+        return {
+          y: d.getFullYear(),
+          m: String(d.getMonth() + 1).padStart(2, '0'),
+          mNum: d.getMonth() + 1,
+          day: String(d.getDate()).padStart(2, '0'),
+          hh: String(d.getHours()).padStart(2, '0'),
+          mm: String(d.getMinutes()).padStart(2, '0'),
+          iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        };
+      }
+
+      function buildTemplate(col, slug) {
+        const t = todayParts();
+        if (col === 'posts') return `---\ntitle: "${slug}"\nsubtitle: ""\ndescription: ""\npubDate: ${t.iso}\ncategory: "随笔"\ntags: []\nreadTime: "5 min read"\ndraft: false\n---\n\n正文内容...\n`;
+        if (col === 'moments') return `---\ntitle: "新的时刻"\nsubtitle: "记录这一刻"\ntime: "${t.y}年${t.m}月${t.day}日 ${t.hh}:${t.mm}"\nyear: "${t.y}"\nmonth: "${t.mNum}月"\nday: "${t.day}"\nlocation: ""\nthumbnail: ""\nimages: []\nlikes: []\n---\n\n`;
+        if (col === 'notes') return `---\ntitle: "${slug}"\nauthor: ""\nquote: ""\ncategory: "随笔"\n---\n\n`;
+        if (col === 'music') return `---\ntitle: "${slug}"\nartist: ""\nalbum: ""\naudioUrl: "/music/${slug}.m4a"\nlyricUrl: "/music/${slug}.lrc"\ncoverUrl: "/music/${slug}.jpg"\n---\n`;
+        if (col === 'friends') return `---\nname: "${slug}"\nurl: "https://example.com"\navatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=${slug}"\ndescription: ""\norder: 99\n---\n`;
+        return '';
+      }
+
+      function renderFileList() {
+        const q = ($('file-search').value || '').trim().toLowerCase();
+        const list = $('file-list');
+        const filtered = state.files.filter((f) => !q || f.name.toLowerCase().includes(q));
+        if (!filtered.length) {
+          list.innerHTML = '<div style="padding:16px;font-size:12px;color:var(--subtle);">暂无匹配文件</div>';
+          return;
+        }
+        list.innerHTML = '';
+        for (const f of filtered) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'file-row' + (state.activeFile === f.name ? ' active' : '');
+          btn.innerHTML = `<div class="file-name"></div><div class="file-meta">${(f.size / 1024).toFixed(1)} KB</div>`;
+          btn.querySelector('.file-name').textContent = f.name;
+          btn.addEventListener('click', () => openFile(f.name));
+          list.appendChild(btn);
+        }
+      }
+
+      async function loadCollection(col) {
+        state.activeFile = null;
+        state.activeSha = undefined;
+        state.dirty = false;
+        state.fm = {};
+        state.body = '';
+        $('raw-textarea').value = '';
+        $('fm-form').innerHTML = '';
+        $('visual-body').value = '';
+        $('save-file-btn').disabled = true;
+        $('delete-file-btn').classList.add('hidden');
+
+        if (col === 'config') {
+          $('file-pane').classList.add('hidden');
+          $('mode-switch').classList.remove('hidden');
+          $('editor-path').textContent = '加载 src/config.ts ...';
+          try {
+            const res = await api('/api/admin/content?collection=config');
+            state.activeFile = 'config.ts';
+            state.activeSha = res.item.sha;
+            state.cfgStep = 'site';
+            $('editor-path').textContent = res.item.path;
+            $('raw-textarea').value = res.item.content;
+            $('save-file-btn').disabled = false;
+            applyEditorMode('visual');
+          } catch (ex) {
+            showToast(ex.message, 'err');
+          }
+          return;
+        }
+
+        $('file-pane').classList.remove('hidden');
+        $('mode-switch').classList.remove('hidden');
+        $('editor-path').textContent = '请选择或新建文件';
+        $('file-list').innerHTML = '<div style="padding:16px;font-size:12px;color:var(--subtle);">加载中...</div>';
+        try {
+          const res = await api(`/api/admin/content?collection=${encodeURIComponent(col)}`);
+          state.files = res.items || [];
+          renderFileList();
+          if (state.files.length) openFile(state.files[0].name);
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        }
+      }
+
+      async function openFile(fileName) {
+        if (state.dirty && !confirm('当前文件有未保存的修改，确定切换吗？')) return;
+        $('editor-path').textContent = `加载 ${fileName} ...`;
+        try {
+          const res = await api(`/api/admin/content?collection=${encodeURIComponent(state.tab)}&file=${encodeURIComponent(fileName)}`);
+          state.activeFile = res.item.name;
+          state.activeSha = res.item.sha;
+          state.dirty = false;
+          $('editor-path').textContent = res.item.path;
+          $('raw-textarea').value = res.item.content;
+          const parsed = parseFrontmatter(res.item.content);
+          state.fm = parsed.fm;
+          state.body = parsed.body;
+          $('save-file-btn').disabled = false;
+          $('delete-file-btn').classList.toggle('hidden', state.tab === 'config');
+          applyEditorMode(state.editorMode === 'raw' ? 'raw' : state.editorMode);
+          renderFileList();
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        }
+      }
+
+      async function saveCurrentFile() {
+        if (!state.activeFile) return;
+        if (state.tab === 'config' && state.editorMode !== 'raw' && state.cfg) {
+          $('raw-textarea').value = serializeConfigTs(state.cfg);
+        } else if (state.tab !== 'config' && state.editorMode !== 'raw') {
+          $('raw-textarea').value = serializeFrontmatter(state.fm, state.body);
+        }
+        const btn = $('save-file-btn');
+        btn.disabled = true;
+        btn.textContent = '保存中...';
+        try {
+          const res = await api('/api/admin/content', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              collection: state.tab,
+              file: state.activeFile,
+              content: $('raw-textarea').value,
+              sha: state.activeSha,
+            }),
+          });
+          state.activeSha = res.sha;
+          state.dirty = false;
+          showToast(res.storageMode === 'github' ? '已提交到 GitHub，约 30–60 秒自动构建生效' : '已保存到本地磁盘');
+          if (state.tab !== 'config' && !state.files.some((f) => f.name === state.activeFile)) {
+            await loadCollection(state.tab);
+            await openFile(state.activeFile);
+          }
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '保存（Ctrl+S）';
+        }
+      }
+
+      $('new-file-btn')?.addEventListener('click', () => {
+        const raw = prompt('输入新文件名（例如 hello-world.md）：');
+        if (!raw) return;
+        const name = /\.(md|mdx)$/i.test(raw.trim()) ? raw.trim() : `${raw.trim()}.md`;
+        const tpl = buildTemplate(state.tab, name.replace(/\.(md|mdx)$/i, ''));
+        state.activeFile = name;
+        state.activeSha = undefined;
+        state.dirty = true;
+        $('editor-path').textContent = `新建：src/content/${state.tab}/${name}`;
+        $('raw-textarea').value = tpl;
+        const parsed = parseFrontmatter(tpl);
+        state.fm = parsed.fm;
+        state.body = parsed.body;
+        $('save-file-btn').disabled = false;
+        $('delete-file-btn').classList.add('hidden');
+        applyEditorMode('visual');
+      });
+
+      $('save-file-btn')?.addEventListener('click', saveCurrentFile);
+      $('file-search')?.addEventListener('input', renderFileList);
+
+      $('delete-file-btn')?.addEventListener('click', async () => {
+        if (!state.activeFile || state.tab === 'config') return;
+        if (!confirm(`确定永久删除 ${state.activeFile} 吗？`)) return;
+        try {
+          await api('/api/admin/content', {
+            method: 'DELETE',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ collection: state.tab, file: state.activeFile, sha: state.activeSha }),
+          });
+          showToast('已删除 ' + state.activeFile);
+          await loadCollection(state.tab);
+        } catch (ex) {
+          showToast(ex.message, 'err');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+          if (!$('tab-editor').classList.contains('hidden') && state.activeFile) {
+            e.preventDefault();
+            saveCurrentFile();
+          }
+        }
+      });
+
+      // 极简拖拽媒体库（R2 / 本地 public/images/uploads 自适应）
+      let selectedMediaFolder = 'uploads';
+
+      $('media-folder-pills')?.addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-folder]');
+        if (!pill) return;
+        selectedMediaFolder = pill.getAttribute('data-folder') || 'uploads';
+        document.querySelectorAll('#media-folder-pills .folder-pill').forEach((el) => {
+          el.classList.toggle('active', el === pill);
+        });
+      });
+
+      async function uploadMediaFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const dropTitle = $('media-drop-title');
+        let okCount = 0;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          if (dropTitle) dropTitle.textContent = `正在上传 (${i + 1}/${files.length})：${file.name}...`;
+          const fd = new FormData();
+          fd.append('file', file);
+          fd.append('folder', selectedMediaFolder);
+          try {
+            await api('/api/admin/media', { method: 'POST', body: fd });
+            okCount++;
+          } catch (ex) {
+            showToast(`${file.name} 上传失败：${ex.message}`, 'err');
+          }
+        }
+        if (dropTitle) dropTitle.textContent = '点击选择文件，或直接拖到这里自动上传';
+        if (okCount > 0) {
+          showToast(`成功上传 ${okCount} 个文件`);
+          loadMedia();
+        }
+      }
+
+      const dropzone = $('media-dropzone');
+      const mediaFileInput = $('media-file-input');
+      dropzone?.addEventListener('click', () => mediaFileInput?.click());
+      dropzone?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mediaFileInput?.click(); }
+      });
+      dropzone?.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+      dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone?.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+        uploadMediaFiles(e.dataTransfer?.files);
+      });
+      mediaFileInput?.addEventListener('change', () => {
+        uploadMediaFiles(mediaFileInput.files);
+        mediaFileInput.value = '';
+      });
+
+      const mediaState = { prefix: '', cursor: null, loadedCount: 0, loading: false, truncated: false };
+
+      function buildMediaCard(obj) {
+        const card = document.createElement('div');
+        card.className = 'media-card';
+        const isImg = /\.(jpg|jpeg|png|webp|gif|avif|svg)$/i.test(obj.key);
+        const isAudio = /\.(mp3|m4a|wav|flac|ogg|aac)$/i.test(obj.key);
+        const fileName = obj.key.split('/').pop() || obj.key;
+        card.innerHTML = `
+          <div class="media-thumb">${
+            isImg
+              ? `<img src="${escapeAttr(obj.url)}" loading="lazy" decoding="async" fetchpriority="low" alt=""${buildR2ImgFallback(obj.url)} />`
+              : isAudio
+                ? '<span class="mono" style="color:#7dd3fc;">AUDIO</span>'
+                : '<span class="mono">FILE</span>'
+          }</div>
+          <div class="media-body">
+            <div class="media-key" title=""></div>
+            <div class="media-meta-line mono">${formatBytes(obj.size)}</div>
+            <div class="media-acts">
+              <button type="button" class="btn copy-md-btn" title="复制 Markdown 语法">Markdown</button>
+              <button type="button" class="btn copy-btn">链接</button>
+              <button type="button" class="btn btn-danger del-btn">删</button>
+            </div>
+          </div>`;
+        const keyEl = card.querySelector('.media-key');
+        keyEl.textContent = obj.key;
+        keyEl.title = obj.key;
+        card.querySelector('.copy-md-btn').addEventListener('click', () => {
+          const md = isImg ? `![${fileName}](${obj.url})` : `[${fileName}](${obj.url})`;
+          navigator.clipboard?.writeText(md);
+          showToast('已复制 Markdown 引用');
+        });
+        card.querySelector('.copy-btn').addEventListener('click', () => {
+          navigator.clipboard?.writeText(obj.url);
+          showToast('已复制文件链接');
+        });
+        card.querySelector('.del-btn').addEventListener('click', async () => {
+          if (!confirm(`确定删除 ${obj.key}？`)) return;
+          try {
+            await api('/api/admin/media', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: obj.key }) });
+            showToast('已删除');
+            card.remove();
+            mediaState.loadedCount = Math.max(0, mediaState.loadedCount - 1);
+            if ($('media-count-label')) $('media-count-label').textContent = `已加载 ${mediaState.loadedCount} 个文件${mediaState.truncated ? '+' : ''}`;
+          } catch (ex) { showToast(ex.message, 'err'); }
+        });
+        return card;
+      }
+
+      async function loadMedia(append = false) {
+        if (mediaState.loading) return;
+        mediaState.loading = true;
+        const grid = $('media-grid');
+        const moreWrap = $('media-load-more-wrap');
+        const moreBtn = $('media-load-more-btn');
+        if (!append) {
+          mediaState.cursor = null;
+          mediaState.loadedCount = 0;
+          mediaState.truncated = false;
+          grid.innerHTML = '<div style="font-size:13px;color:var(--muted);">读取中...</div>';
+          moreWrap?.classList.add('hidden');
+        } else if (moreBtn) {
+          moreBtn.disabled = true;
+          moreBtn.textContent = '加载中...';
+        }
+        try {
+          const qs = new URLSearchParams({ limit: '24' });
+          if (mediaState.prefix) qs.set('prefix', mediaState.prefix);
+          if (append && mediaState.cursor) qs.set('cursor', mediaState.cursor);
+          const res = await api('/api/admin/media?' + qs.toString());
+          $('media-hint').classList.toggle('hidden', Boolean(res.available));
+          $('media-upload-bar').classList.toggle('hidden', !res.available);
+          if (!res.available) { grid.innerHTML = ''; moreWrap?.classList.add('hidden'); return; }
+          const objs = Array.isArray(res.objects) ? res.objects : [];
+          mediaState.cursor = res.cursor || null;
+          mediaState.truncated = Boolean(res.truncated && mediaState.cursor);
+          if (!append) grid.innerHTML = '';
+          if (!append && !objs.length) {
+            grid.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:12px 0;">${mediaState.prefix ? `目录 ${mediaState.prefix} 下暂无文件` : (res.backend === 'r2' ? 'R2 存储桶暂无文件，把文件拖到上方虚线框即可上传' : '本地媒体目录（public/images/uploads）暂无文件，把图片或音频拖到上方虚线框即可自动上传')}</div>`;
+            if ($('media-count-label')) $('media-count-label').textContent = '0 个文件';
+            moreWrap?.classList.add('hidden');
+            return;
+          }
+          const frag = document.createDocumentFragment();
+          for (const obj of objs) frag.appendChild(buildMediaCard(obj));
+          grid.appendChild(frag);
+          mediaState.loadedCount += objs.length;
+          if ($('media-count-label')) {
+            $('media-count-label').textContent = `已加载 ${mediaState.loadedCount} 个文件${mediaState.truncated ? '（还有更多）' : ''}`;
+          }
+          moreWrap?.classList.toggle('hidden', !mediaState.truncated);
+          if (moreBtn) {
+            moreBtn.disabled = false;
+            moreBtn.textContent = '加载更多文件 (+24)';
+          }
+        } catch (ex) {
+          showToast(ex.message, 'err');
+          if (moreBtn) { moreBtn.disabled = false; moreBtn.textContent = '重试加载更多'; }
+        } finally {
+          mediaState.loading = false;
+        }
+      }
+      $('media-refresh-btn')?.addEventListener('click', () => loadMedia(false));
+      $('media-load-more-btn')?.addEventListener('click', () => loadMedia(true));
+      $('media-filter-bar')?.addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-media-prefix]');
+        if (!pill) return;
+        mediaState.prefix = pill.getAttribute('data-media-prefix') || '';
+        document.querySelectorAll('#media-filter-bar [data-media-prefix]').forEach((b) => b.classList.toggle('active', b === pill));
+        loadMedia(false);
+      });
+
+      const titles = {
+        overview: '概览与系统',
+        security: '安全态势 · Security Posture',
+        posts: '文章管理 · Posts',
+        moments: '时刻管理 · Moments',
+        notes: '语阁管理 · Notes',
+        music: '音乐管理 · Music',
+        friends: '友链管理 · Friends',
+        config: '站点配置 · src/config.ts',
+        media: bootState.mediaBackend === 'r2' ? 'R2 媒体库' : '本地媒体库 · public/images/uploads',
+        settings: '后台设置 · Preferences',
+      };
+
+      async function switchTab(tab, opts = {}) {
+        if (!tab) return;
+        if (tab === state.tab && !opts.force) return;
+        if (state.dirty && !opts.skipDirtyCheck && !confirm('当前文件尚未保存，确定切换栏目吗？')) return;
+
+        state.tab = tab;
+        if (!opts.fromPopstate && window.history && typeof window.history.pushState === 'function') {
+          const targetPath = '/admin/' + tab;
+          if (window.location.pathname !== targetPath) {
+            window.history.pushState({ tab }, '', targetPath);
+          }
+        }
+        document.querySelectorAll('.nav-item').forEach((el) => {
+          el.classList.toggle('active', el.getAttribute('data-tab') === tab);
+        });
+        $('view-title').textContent = titles[tab] || tab;
+
+        $('tab-overview').classList.toggle('hidden', tab !== 'overview');
+        $('tab-security')?.classList.toggle('hidden', tab !== 'security');
+        $('tab-media').classList.toggle('hidden', tab !== 'media');
+        $('tab-settings').classList.toggle('hidden', tab !== 'settings');
+        const isEditor = !['overview', 'security', 'media', 'settings'].includes(tab);
+        $('tab-editor').classList.toggle('hidden', !isEditor);
+        $('mode-switch').classList.toggle('hidden', !isEditor);
+
+        if (tab === 'overview') {
+          triggerAnim($('tab-overview'));
+          await loadOverviewTelemetry();
+        } else if (tab === 'security') {
+          triggerAnim($('tab-security'));
+          await loadOverviewTelemetry();
+        } else if (isEditor) {
+          await loadCollection(tab);
+          if (opts.openFile) {
+            await openFile(opts.openFile);
+          } else if (opts.createNew) {
+            $('new-file-btn')?.click();
+          }
+        } else if (tab === 'media') {
+          triggerAnim($('tab-media'));
+          await loadMedia();
+        } else if (tab === 'settings') {
+          renderSettingsUI();
+          triggerAnim($('tab-settings'));
+          loadWebAuthnCredentials();
+          loadGoogleAuthConfig();
+        }
+      }
+
+      $('nav-list')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.nav-item');
+        if (!btn) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+        e.preventDefault();
+        switchTab(btn.getAttribute('data-tab'));
+      });
+
+      window.addEventListener('popstate', () => {
+        const seg = window.location.pathname.replace(/^\/admin\/?/, '').split('/')[0] || 'overview';
+        switchTab(seg, { fromPopstate: true, skipDirtyCheck: true });
+      });
+
+      function formatBytes(b) {
+        const n = Number(b) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      const DIST_COLORS = {
+        posts: '#ffffff',
+        moments: '#7dd3fc',
+        notes: '#a78bfa',
+        music: '#fb923c',
+        friends: '#34d399',
+      };
+      const COL_LABELS = {
+        posts: 'POSTS',
+        moments: 'MOMENTS',
+        notes: 'NOTES',
+        music: 'MUSIC',
+        friends: 'FRIENDS',
+      };
+
+      async function loadOverviewTelemetry() {
+        if (!bootState.authenticated) return;
+        try {
+          const data = await api('/api/admin/system');
+          if ($('ov-latency')) $('ov-latency').textContent = String(data.latencyMs ?? '--');
+          if ($('ov-clock')) {
+            $('ov-clock').textContent = new Date(data.serverTime || Date.now()).toLocaleTimeString('zh-CN', { hour12: false });
+          }
+
+          const cols = data.collections || {};
+          const keys = ['posts', 'moments', 'notes', 'music', 'friends'];
+          keys.forEach((k) => {
+            const info = cols[k] || { count: 0, totalBytes: 0 };
+            animateCount($('kpi-' + k), info.count);
+            if ($('kpi-' + k + '-sub')) $('kpi-' + k + '-sub').textContent = formatBytes(info.totalBytes);
+            const navBadge = document.querySelector(`[data-nav-count="${k}"]`);
+            if (navBadge) navBadge.textContent = String(info.count);
+          });
+
+          const totalEntries = data.totals?.entries || 0;
+          const totalBytes = data.totals?.totalBytes || 0;
+          animateCount($('kpi-total'), totalEntries);
+          if ($('kpi-total-sub')) $('kpi-total-sub').textContent = formatBytes(totalBytes) + ' 源码体积';
+
+          // 分布比例条
+          const bar = $('dist-bar');
+          const legend = $('dist-legend');
+          if ($('dist-summary')) $('dist-summary').textContent = `${totalEntries} ENTRIES · ${formatBytes(totalBytes)}`;
+          if (bar && legend) {
+            bar.innerHTML = '';
+            legend.innerHTML = '';
+            keys.forEach((k) => {
+              const cnt = cols[k]?.count || 0;
+              const pct = totalEntries > 0 ? (cnt / totalEntries) * 100 : 0;
+              if (cnt > 0) {
+                const seg = document.createElement('div');
+                seg.className = 'dist-seg';
+                seg.style.width = pct.toFixed(2) + '%';
+                seg.style.background = DIST_COLORS[k];
+                bar.appendChild(seg);
+              }
+              const item = document.createElement('span');
+              item.className = 'dist-legend-item';
+              item.innerHTML = `<span class="dist-swatch" style="background:${DIST_COLORS[k]}"></span><span>${COL_LABELS[k]} ${cnt} (${pct.toFixed(0)}%)</span>`;
+              legend.appendChild(item);
+            });
+          }
+
+          // 最近内容索引
+          const recentList = $('recent-list');
+          const recent = data.recentFiles || [];
+          if ($('recent-count')) $('recent-count').textContent = `${recent.length} ITEMS`;
+          if (recentList) {
+            if (!recent.length) {
+              recentList.innerHTML = '<div style="padding:16px;font-size:12.5px;color:var(--muted);">暂无内容文件</div>';
+            } else {
+              recentList.innerHTML = '';
+              recent.forEach((f) => {
+                const row = document.createElement('div');
+                row.className = 'recent-row';
+                row.innerHTML = `
+                  <span class="col-tag mono">${COL_LABELS[f.collection] || f.collection}</span>
+                  <span class="recent-name mono"></span>
+                  <span class="recent-size mono">${formatBytes(f.size)}</span>
+                  <button type="button" class="recent-jump mono">编辑 ↗</button>`;
+                row.querySelector('.recent-name').textContent = f.name;
+                row.querySelector('.recent-jump').addEventListener('click', () => {
+                  switchTab(f.collection, { openFile: f.name });
+                });
+                recentList.appendChild(row);
+              });
+            }
+          }
+
+          if (data.writingStreak) renderWritingStreak(data.writingStreak);
+          if (data.security) renderSecurityPosture(data.security);
+
+          // 运行时与 KV 缓存状态
+          if ($('rt-repo') && data.runtime?.githubRepo) {
+            $('rt-repo').textContent = `${data.runtime.githubRepo}@${data.runtime.githubBranch || 'main'}`;
+          }
+          const kvEarth = $('kv-earth-status');
+          const kvAlbums = $('kv-albums-status');
+          const kvBadge = $('kv-backend-badge');
+          if (kvBadge && data.kvKeys?.backend) {
+            kvBadge.textContent = data.kvKeys.backend === 'cloudflare-kv' ? 'CF KV' : 'LOCAL';
+          }
+          if (kvEarth && kvAlbums) {
+            const eCached = Boolean(data.kvKeys?.earthCached);
+            const eCount = Number(data.kvKeys?.earthCount || 0);
+            kvEarth.textContent = eCached ? `CACHED · ${eCount}条` : 'EMPTY';
+            kvEarth.className = 'kv-v mono ' + (eCached ? 'ok' : 'warn');
+
+            if (data.kvKeys?.albumsConfigured === false) {
+              kvAlbums.textContent = '未配置相册';
+              kvAlbums.className = 'kv-v mono';
+            } else {
+              const aCached = Boolean(data.kvKeys?.albumsCached);
+              const aCount = Number(data.kvKeys?.albumsCount || 0);
+              kvAlbums.textContent = aCached ? `CACHED · ${aCount}项` : 'EMPTY';
+              kvAlbums.className = 'kv-v mono ' + (aCached ? 'ok' : 'warn');
+            }
+          }
+        } catch (ex) {
+          if ($('ov-status-text')) $('ov-status-text').textContent = 'TELEMETRY ERROR';
+          if ($('ov-status-dot')) $('ov-status-dot').style.background = '#f87171';
+        }
+      }
+
+
+
+      const AUDIT_ACTION_LABELS = {
+        'login.password': '密码登录成功',
+        'login.password.failed': '密码登录失败',
+        'login.totp.failed': 'TOTP 校验失败',
+        'login.totp.replay': '拦截 TOTP 重放攻击',
+        'login.rate_limited': '触发防爆破限流',
+        'login.webauthn': 'Passkey / 硬件密钥登录',
+        'login.webauthn.failed': 'WebAuthn 验签失败',
+        'login.webauthn.clone': '拦截疑似克隆密钥',
+        'login.google': 'Google 快捷登录',
+        'login.google.failed': 'Google 登录被拒',
+        'logout': '退出当前会话（jti 吊销）',
+        'revoke.all': '一键注销所有设备',
+        'webauthn.register': '绑定新 Passkey / 密钥',
+        'webauthn.delete': '移除 Passkey / 密钥',
+        'google.config.update': '更新 Google 登录配置',
+        'content.delete': '删除内容文件',
+        LOGIN_PASSWORD: '密码登录成功',
+        LOGIN_WEBAUTHN: 'Passkey / 硬件密钥登录',
+        LOGIN_GOOGLE: 'Google 快捷登录',
+        LOGIN_FAILED: '登录凭据校验失败',
+        LOGIN_RATE_LIMITED: '触发防爆破限流',
+        TOTP_REPLAY: '拦截 TOTP 重放攻击',
+        WEBAUTHN_REPLAY: '拦截 WebAuthn 重放',
+        WEBAUTHN_FAIL: 'WebAuthn 验签失败',
+        CLONE_DETECTED: '拦截疑似克隆密钥',
+        WEBAUTHN_REGISTER: '绑定新 Passkey / 密钥',
+        WEBAUTHN_DELETE: '移除 Passkey / 密钥',
+        LOGOUT: '退出当前会话（jti 吊销）',
+        REVOKE_ALL: '一键注销所有设备',
+        GOOGLE_CONFIG_UPDATE: '更新 Google 登录配置',
+        CONTENT_DELETE: '删除内容文件',
+      };
+
+      function formatDurationShort(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m`;
+        return `${s}s`;
+      }
+
+      let latestAuditLogs = [];
+      let activeAuditFilter = 'all';
+      let activeSecDrawerPanel = 'audit';
+      let cspDraft = { mode: 'strict', whitelist: [], blockedAutoOrigins: [], autoAllowed: [], r2Origin: null, source: 'default', header: '', reports: [] };
+      let cspDirty = false;
+      let cspLastSavedAt = 0;
+
+      function computeClientCspPreview() {
+        const isRelaxed = cspDraft.mode === 'relaxed';
+        const blocked = new Set((cspDraft.blockedAutoOrigins || []).map((o) => String(o).toLowerCase()));
+        const byDir = {
+          script: new Set(isRelaxed ? ["'self'", "'unsafe-inline'"] : ["'self'", "'nonce-DYNAMIC_PER_REQUEST'"]),
+          style: new Set(["'self'", "'unsafe-inline'"]),
+          font: new Set(["'self'", 'data:']),
+          img: new Set(["'self'", 'data:', 'blob:']),
+          media: new Set(["'self'", 'blob:']),
+          connect: new Set(["'self'"]),
+          frame: new Set(["'self'"]),
+        };
+        (cspDraft.autoAllowed || []).forEach((item) => {
+          if (!item?.origin || blocked.has(String(item.origin).toLowerCase())) return;
+          if (item.category === 'MD 自动放行') return;
+          (item.directives || []).forEach((d) => { if (byDir[d]) byDir[d].add(item.origin); });
+        });
+        if (isRelaxed) {
+          Object.keys(byDir).forEach((k) => byDir[k].add('https:'));
+        }
+        (cspDraft.whitelist || []).forEach((item) => {
+          const dirs = Array.isArray(item.directives) && item.directives.length ? item.directives : Object.keys(byDir);
+          dirs.forEach((d) => { if (byDir[d]) byDir[d].add(item.origin); });
+        });
+        return [
+          isRelaxed ? "default-src 'self' https:" : "default-src 'self'",
+          `script-src ${Array.from(byDir.script).join(' ')}`,
+          `style-src ${Array.from(byDir.style).join(' ')}`,
+          `font-src ${Array.from(byDir.font).join(' ')}`,
+          `img-src ${Array.from(byDir.img).join(' ')}`,
+          `media-src ${Array.from(byDir.media).join(' ')}`,
+          `connect-src ${Array.from(byDir.connect).join(' ')}`,
+          "worker-src 'self' blob:",
+          "manifest-src 'self'",
+          `frame-src ${Array.from(byDir.frame).join(' ')}`,
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+          "frame-ancestors 'self'",
+          'report-to csp-endpoint',
+          'upgrade-insecure-requests',
+        ].join('; ');
+      }
+
+      function renderCspPanel() {
+        document.querySelectorAll('[data-csp-mode]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-csp-mode') === cspDraft.mode);
+        });
+        if ($('sec-trigger-csp-mode')) {
+          $('sec-trigger-csp-mode').textContent = cspDraft.mode === 'relaxed' ? 'RELAXED' : 'STRICT';
+        }
+        if ($('sec-csp-r2-hint')) {
+          $('sec-csp-r2-hint').textContent = cspDraft.r2Origin ? `已自动放行 R2: ${cspDraft.r2Origin}` : '支持 https://域名 或 *.domain';
+        }
+        if ($('sec-csp-source-tag')) {
+          $('sec-csp-source-tag').textContent = cspDraft.source === 'kv' ? 'KV 实时生效' : '默认基线';
+        }
+        const autoListEl = $('sec-csp-auto-list');
+        const autoItems = Array.isArray(cspDraft.autoAllowed) ? cspDraft.autoAllowed : [];
+        const blockedSet = new Set((cspDraft.blockedAutoOrigins || []).map((o) => String(o).toLowerCase()));
+        const activeAutoCount = autoItems.filter((x) => !blockedSet.has(String(x.origin || '').toLowerCase())).length;
+        if ($('sec-csp-auto-count')) {
+          $('sec-csp-auto-count').textContent = `生效 ${activeAutoCount} / 共 ${autoItems.length} 项`;
+        }
+        if (autoListEl) {
+          autoListEl.innerHTML = '';
+          if (!autoItems.length) {
+            const empty = document.createElement('div');
+            empty.className = 'sec-empty';
+            empty.textContent = '暂无自动放行域名';
+            autoListEl.appendChild(empty);
+          } else {
+            autoItems.forEach((entry) => {
+              const isRevoked = blockedSet.has(String(entry.origin || '').toLowerCase());
+              const row = document.createElement('div');
+              row.className = isRevoked ? 'sec-csp-row is-revoked' : 'sec-csp-row';
+              const main = document.createElement('div');
+              main.className = 'sec-csp-row-main';
+              const orig = document.createElement('span');
+              orig.className = 'sec-csp-origin mono';
+              orig.textContent = entry.origin;
+              const dirs = document.createElement('span');
+              dirs.className = 'sec-csp-dirs mono';
+              dirs.textContent = (entry.directives || []).join(', ');
+              const nt = document.createElement('span');
+              nt.className = 'sec-csp-note';
+              nt.textContent = isRevoked ? `[已撤回] ${entry.category} · ${entry.note}` : `${entry.category} · ${entry.note}`;
+              main.appendChild(orig);
+              main.appendChild(dirs);
+              main.appendChild(nt);
+              const toggleBtn = document.createElement('button');
+              toggleBtn.type = 'button';
+              toggleBtn.className = isRevoked ? 'sec-csp-restore' : 'sec-csp-del';
+              toggleBtn.textContent = isRevoked ? '恢复放行' : '× 撤回';
+              toggleBtn.addEventListener('click', () => {
+                const key = String(entry.origin || '').toLowerCase();
+                if (!Array.isArray(cspDraft.blockedAutoOrigins)) cspDraft.blockedAutoOrigins = [];
+                if (isRevoked) {
+                  cspDraft.blockedAutoOrigins = cspDraft.blockedAutoOrigins.filter((o) => String(o).toLowerCase() !== key);
+                } else {
+                  cspDraft.blockedAutoOrigins.push(entry.origin);
+                }
+                cspDirty = true;
+                const statusEl = $('sec-csp-status');
+                if (statusEl) {
+                  statusEl.className = 'sec-csp-status';
+                  statusEl.textContent = isRevoked
+                    ? `已恢复 ${entry.origin}，点击「保存并立即生效」写入`
+                    : `已撤回 ${entry.origin}，点击「保存并立即生效」写入`;
+                }
+                renderCspPanel();
+              });
+              row.appendChild(main);
+              row.appendChild(toggleBtn);
+              autoListEl.appendChild(row);
+            });
+          }
+        }
+        const listEl = $('sec-csp-whitelist-list');
+        if (listEl) {
+          listEl.innerHTML = '';
+          if (!cspDraft.whitelist.length) {
+            const empty = document.createElement('div');
+            empty.className = 'sec-empty';
+            empty.style.padding = '12px 0';
+            empty.textContent = '当前无额外白名单域名（严格模式下仅放行本站、字体与 R2 域名）';
+            listEl.appendChild(empty);
+          } else {
+            cspDraft.whitelist.forEach((entry, idx) => {
+              const row = document.createElement('div');
+              row.className = 'sec-csp-row';
+              const main = document.createElement('div');
+              main.className = 'sec-csp-row-main';
+              const orig = document.createElement('span');
+              orig.className = 'sec-csp-origin mono';
+              orig.textContent = entry.origin;
+              const dirs = document.createElement('span');
+              dirs.className = 'sec-csp-dirs mono';
+              dirs.textContent = (entry.directives && entry.directives.length === 7) ? 'ALL' : (entry.directives || []).join(', ');
+              main.appendChild(orig);
+              main.appendChild(dirs);
+              if (entry.note) {
+                const nt = document.createElement('span');
+                nt.className = 'sec-csp-note';
+                nt.textContent = entry.note;
+                main.appendChild(nt);
+              }
+              const del = document.createElement('button');
+              del.type = 'button';
+              del.className = 'sec-csp-del';
+              del.textContent = '移除';
+              del.addEventListener('click', () => {
+                cspDraft.whitelist.splice(idx, 1);
+                cspDirty = true;
+                const statusEl = $('sec-csp-status');
+                if (statusEl) {
+                  statusEl.className = 'sec-csp-status';
+                  statusEl.textContent = '已从草稿移除，点击「保存并立即生效」写入';
+                }
+                renderCspPanel();
+              });
+              row.appendChild(main);
+              row.appendChild(del);
+              listEl.appendChild(row);
+            });
+          }
+        }
+        if ($('sec-csp-preview')) {
+          $('sec-csp-preview').textContent = computeClientCspPreview();
+        }
+        const repList = $('sec-csp-reports-list');
+        const reps = Array.isArray(cspDraft.reports) ? cspDraft.reports : [];
+        if ($('sec-csp-report-count')) $('sec-csp-report-count').textContent = `${reps.length} 条`;
+        if (repList) {
+          repList.innerHTML = '';
+          if (!reps.length) {
+            const empty = document.createElement('div');
+            empty.className = 'sec-empty';
+            empty.textContent = '暂无 CSP 拦截上报记录（前台所有资源均符合当前安全策略）';
+            repList.appendChild(empty);
+          } else {
+            reps.slice(0, 15).forEach((rep) => {
+              const row = document.createElement('div');
+              row.className = 'sec-csp-row';
+              const main = document.createElement('div');
+              main.className = 'sec-csp-row-main';
+              const dir = document.createElement('span');
+              dir.className = 'sec-csp-dirs mono';
+              dir.textContent = rep.violatedDirective || 'csp';
+              const blk = document.createElement('span');
+              blk.className = 'sec-csp-origin mono';
+              blk.textContent = rep.blockedUri || 'unknown';
+              const doc = document.createElement('span');
+              doc.className = 'sec-csp-note';
+              const tsStr = rep.ts ? new Date(rep.ts).toLocaleString('zh-CN', { hour12: false }) : '';
+              doc.textContent = `${rep.documentUri || '/'} · ${tsStr}`;
+              main.appendChild(dir);
+              main.appendChild(blk);
+              main.appendChild(doc);
+              row.appendChild(main);
+              repList.appendChild(row);
+            });
+          }
+        }
+        if (activeSecDrawerPanel === 'csp' && $('sec-slide-summary')) {
+          $('sec-slide-summary').textContent = `${cspDraft.mode === 'strict' ? '严格策略 (Strict)' : '宽松策略 (Relaxed)'} · 自定义白名单 ${cspDraft.whitelist.length} 项`;
+        }
+      }
+
+      document.querySelectorAll('[data-csp-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          cspDraft.mode = btn.getAttribute('data-csp-mode') === 'relaxed' ? 'relaxed' : 'strict';
+          cspDirty = true;
+          renderCspPanel();
+        });
+      });
+
+      function tryCommitCspOriginInput(silentIfEmpty = false) {
+        const inp = $('sec-csp-origin-input');
+        const scopeSel = $('sec-csp-scope-select');
+        const noteInp = $('sec-csp-note-input');
+        const statusEl = $('sec-csp-status');
+        let raw = (inp?.value || '').trim();
+        if (!raw) return silentIfEmpty ? true : false;
+        if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+        // 若用户贴入了带路径的完整链接（如 https://cdn.example.com/images/a.png），自动截取协议 + 域名
+        const wcMatch = raw.match(/^(https):\/\/(\*\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?)(?:\/.*)?$/i);
+        let validOrigin = '';
+        if (wcMatch) {
+          validOrigin = `https://${wcMatch[2].toLowerCase()}`;
+        } else if (!/[\s;,'"`<>\\]/.test(raw)) {
+          try {
+            const parsed = new URL(raw);
+            if (
+              (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'))) &&
+              /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?$/i.test(parsed.host)
+            ) {
+              validOrigin = `${parsed.protocol}//${parsed.host.toLowerCase()}`;
+            }
+          } catch {}
+        }
+        raw = validOrigin;
+        if (!raw) {
+          if (statusEl) {
+            statusEl.className = 'sec-csp-status err';
+            statusEl.textContent = '域名格式不合法，请输入如 https://cdn.example.com 或 *.example.com';
+          }
+          return false;
+        }
+        const scopeVal = scopeSel?.value || 'all';
+        const directives = scopeVal === 'all' ? ['script', 'style', 'img', 'media', 'connect', 'font', 'frame'] : scopeVal.split(',');
+        const note = (noteInp?.value || '').trim().slice(0, 60);
+        const existingIdx = cspDraft.whitelist.findIndex((x) => x.origin.toLowerCase() === raw.toLowerCase());
+        if (existingIdx >= 0) {
+          cspDraft.whitelist[existingIdx] = note ? { origin: raw, directives, note } : { origin: raw, directives };
+        } else {
+          cspDraft.whitelist.push(note ? { origin: raw, directives, note } : { origin: raw, directives });
+        }
+        cspDirty = true;
+        if (inp) inp.value = '';
+        if (noteInp) noteInp.value = '';
+        if (statusEl) {
+          statusEl.className = 'sec-csp-status';
+          statusEl.textContent = '已加入草稿，点击「保存并立即生效」写入';
+        }
+        renderCspPanel();
+        return true;
+      }
+
+      $('sec-csp-add-btn')?.addEventListener('click', () => {
+        tryCommitCspOriginInput(false);
+      });
+      $('sec-csp-origin-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          tryCommitCspOriginInput(false);
+        }
+      });
+      $('sec-csp-note-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          tryCommitCspOriginInput(false);
+        }
+      });
+
+      $('sec-csp-clear-reports-btn')?.addEventListener('click', async () => {
+        try {
+          await api('/api/admin/system', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'clear-csp-reports' }),
+          });
+          cspDraft.reports = [];
+          renderCspPanel();
+        } catch {}
+      });
+
+      $('sec-csp-save-btn')?.addEventListener('click', async () => {
+        // 若用户刚在输入框填完域名直接点保存，自动先归入草稿再保存
+        if (!tryCommitCspOriginInput(true)) return;
+        const btn = $('sec-csp-save-btn');
+        const statusEl = $('sec-csp-status');
+        if (btn) btn.disabled = true;
+        if (statusEl) {
+          statusEl.className = 'sec-csp-status';
+          statusEl.textContent = '正在下发 CSP 策略...';
+        }
+        try {
+          const res = await api('/api/admin/system', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              action: 'update-csp',
+              mode: cspDraft.mode,
+              whitelist: cspDraft.whitelist,
+              blockedAutoOrigins: cspDraft.blockedAutoOrigins || [],
+            }),
+          });
+          if (res?.csp) {
+            cspDraft = {
+              ...cspDraft,
+              mode: res.csp.mode || 'strict',
+              whitelist: Array.isArray(res.csp.whitelist) ? res.csp.whitelist : [],
+              blockedAutoOrigins: Array.isArray(res.csp.blockedAutoOrigins) ? res.csp.blockedAutoOrigins : [],
+              r2Origin: res.csp.r2Origin || null,
+              source: res.csp.source || 'kv',
+              header: res.csp.header || '',
+            };
+          }
+          cspDirty = false;
+          cspLastSavedAt = Date.now();
+          renderCspPanel();
+          if (statusEl) {
+            statusEl.className = 'sec-csp-status ok';
+            statusEl.textContent = res?.csp?.syncedFiles
+              ? '已保存并同步至 KV、csp-defaults.json 与 public/_headers'
+              : '已写入 KV 并立即生效';
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.className = 'sec-csp-status err';
+            statusEl.textContent = `保存失败：${err?.message || '请稍后重试'}`;
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      function setSecDrawerTab(panel) {
+        activeSecDrawerPanel = panel === 'packages' ? 'packages' : panel === 'csp' ? 'csp' : 'audit';
+        document.querySelectorAll('[data-sec-panel]').forEach((el) => {
+          el.classList.toggle('active', el.getAttribute('data-sec-panel') === activeSecDrawerPanel);
+        });
+        $('sec-panel-audit')?.classList.toggle('hidden', activeSecDrawerPanel !== 'audit');
+        $('sec-panel-packages')?.classList.toggle('hidden', activeSecDrawerPanel !== 'packages');
+        $('sec-panel-csp')?.classList.toggle('hidden', activeSecDrawerPanel !== 'csp');
+        $('sec-audit-filters')?.classList.toggle('hidden', activeSecDrawerPanel !== 'audit');
+        if ($('sec-slide-summary')) {
+          $('sec-slide-summary').textContent =
+            activeSecDrawerPanel === 'audit'
+              ? `共 ${latestAuditLogs.length} 条安全审计记录`
+              : activeSecDrawerPanel === 'csp'
+                ? `${cspDraft.mode === 'strict' ? '严格策略 (Strict)' : '宽松策略 (Relaxed)'} · 自定义白名单 ${cspDraft.whitelist.length} 项`
+                : `已监测核心框架与依赖栈`;
+        }
+        if (activeSecDrawerPanel === 'csp') renderCspPanel();
+      }
+
+      function openSecDrawer(panel) {
+        setSecDrawerTab(panel);
+        $('sec-drawer-backdrop')?.classList.add('open');
+        const dr = $('sec-slide-drawer');
+        if (dr) {
+          dr.classList.add('open');
+          dr.setAttribute('aria-hidden', 'false');
+        }
+      }
+
+      function closeSecDrawer() {
+        $('sec-drawer-backdrop')?.classList.remove('open');
+        const dr = $('sec-slide-drawer');
+        if (dr) {
+          dr.classList.remove('open');
+          dr.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      document.querySelectorAll('[data-open-sec-drawer]').forEach((btn) => {
+        btn.addEventListener('click', () => openSecDrawer(btn.getAttribute('data-open-sec-drawer')));
+      });
+      $('sec-drawer-close')?.addEventListener('click', closeSecDrawer);
+      $('sec-drawer-backdrop')?.addEventListener('click', closeSecDrawer);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && $('sec-slide-drawer')?.classList.contains('open')) closeSecDrawer();
+      });
+
+      function renderAuditFeed() {
+        const auditList = $('sec-panel-audit');
+        if (!auditList) return;
+        const filtered = latestAuditLogs.filter((ev) => {
+          if (activeAuditFilter === 'fail') {
+            return ev.status === 'blocked' || ev.status === 'warn' || /FAIL|REPLAY|CLONE|RATE_LIMITED|failed/i.test(ev.action || '');
+          }
+          return true;
+        });
+        auditList.innerHTML = '';
+        if (!filtered.length) {
+          const empty = document.createElement('div');
+          empty.className = 'sec-empty';
+          empty.textContent = activeAuditFilter === 'fail' ? '近期无失败登录或拦截记录' : '暂无审计记录';
+          auditList.appendChild(empty);
+          return;
+        }
+        filtered.slice(0, 30).forEach((ev) => {
+          const row = document.createElement('div');
+          row.className = 'sec-audit-row';
+
+          const dt = new Date(ev.ts || Date.now());
+          const timeEl = document.createElement('span');
+          timeEl.className = 'sec-audit-time mono';
+          timeEl.textContent = `${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+
+          const st = ev.status === 'blocked' ? 'blocked' : ev.status === 'warn' ? 'warn' : 'ok';
+          const stEl = document.createElement('span');
+          stEl.className = 'sec-status-pill mono' + (st === 'ok' ? '' : ' ' + st);
+          stEl.textContent = st === 'ok' ? 'PASS' : st === 'warn' ? 'WARN' : 'BLOCK';
+
+          const main = document.createElement('div');
+          main.className = 'sec-audit-main';
+          const top = document.createElement('div');
+          top.className = 'sec-audit-top';
+          const actEl = document.createElement('span');
+          actEl.className = 'sec-audit-act';
+          actEl.textContent = AUDIT_ACTION_LABELS[ev.action] || ev.action || '安全事件';
+          const ipEl = document.createElement('span');
+          ipEl.className = 'sec-audit-ip mono';
+          ipEl.textContent = ev.ip || '-';
+          top.appendChild(actEl);
+          top.appendChild(ipEl);
+          main.appendChild(top);
+          if (ev.detail) {
+            const det = document.createElement('div');
+            det.className = 'sec-audit-det mono';
+            det.textContent = ev.detail;
+            main.appendChild(det);
+          }
+
+          row.appendChild(timeEl);
+          row.appendChild(stEl);
+          row.appendChild(main);
+          auditList.appendChild(row);
+        });
+      }
+
+      $('sec-drawer-tabs')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sec-panel]');
+        if (!btn) return;
+        setSecDrawerTab(btn.getAttribute('data-sec-panel'));
+      });
+
+      $('sec-audit-filters')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-audit-filter]');
+        if (!btn) return;
+        activeAuditFilter = btn.getAttribute('data-audit-filter') || 'all';
+        document.querySelectorAll('[data-audit-filter]').forEach((el) => el.classList.toggle('active', el === btn));
+        renderAuditFeed();
+      });
+
+      const SEC_ACK_KEY = 'quasar_sec_ack_fail_ts';
+      let lastSecurityData = null;
+      let serverAckFailTs = 0;
+      let previewAckFailTs = 0;
+
+      function getLocalAckFailTs() {
+        try { return Number(localStorage.getItem(SEC_ACK_KEY) || 0) || 0; } catch { return 0; }
+      }
+      function setLocalAckFailTs(ts) {
+        try { localStorage.setItem(SEC_ACK_KEY, String(ts)); } catch {}
+      }
+
+      $('sec-ack-warn-btn')?.addEventListener('click', async () => {
+        const btn = $('sec-ack-warn-btn');
+        const ts = Math.max(Number(lastSecurityData?.metrics?.lastFail?.ts || 0), Date.now());
+        if (lastSecurityData?._isPreview) {
+          previewAckFailTs = ts;
+          renderSecurityPosture(lastSecurityData);
+          showToast('演练态已标记为已读，态势恢复绿色');
+          return;
+        }
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '同步中...';
+        }
+        try {
+          const res = await api('/api/admin/system', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'ack-security-warn', ackTs: ts }),
+          });
+          const syncedTs = Number(res?.result?.ackFailTs || ts);
+          serverAckFailTs = Math.max(serverAckFailTs, syncedTs);
+          setLocalAckFailTs(serverAckFailTs);
+          if (lastSecurityData) {
+            if (!lastSecurityData.metrics) lastSecurityData.metrics = {};
+            lastSecurityData.metrics.ackFailTs = serverAckFailTs;
+            renderSecurityPosture(lastSecurityData);
+          }
+          showToast('已云端标记已读，所有设备将自动同步');
+        } catch (ex) {
+          showToast(ex?.message || '云端同步失败，请重试', 'err');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '标记已读';
+          }
+        }
+      });
+
+      function renderSecurityPosture(sec) {
+        if (!sec) return;
+        lastSecurityData = sec;
+        const score = Number(sec.score) || 0;
+        const adv = sec.nodeAdvisory || null;
+        const m = sec.metrics || {};
+        const f24 = Number(m.failed24h) || 0;
+        const f7 = Number(m.failed7d) || 0;
+        const lastFailTs = Number(m.lastFail?.ts || 0);
+        const isPreview = Boolean(sec._isPreview);
+        if (!isPreview && typeof m.ackFailTs === 'number' && m.ackFailTs > 0) {
+          serverAckFailTs = Math.max(serverAckFailTs, m.ackFailTs);
+          if (serverAckFailTs > getLocalAckFailTs()) setLocalAckFailTs(serverAckFailTs);
+        }
+        const effectiveAckTs = isPreview ? previewAckFailTs : Math.max(serverAckFailTs, getLocalAckFailTs());
+        const hasUnreadFailWarn = f24 >= 2 && (lastFailTs === 0 || lastFailTs > effectiveAckTs);
+
+        // 三态优先级：红色（Node.js 高危漏洞） > 黄色（多次未读错误登录 / 低分警告） > 绿色（正常）
+        const isCritical = adv?.threatLevel === 'critical' || sec.grade === 'CRITICAL';
+        const isWarn = !isCritical && (hasUnreadFailWarn || score < 75);
+
+        const secRoot = $('tab-security');
+        if (secRoot) {
+          secRoot.classList.toggle('is-critical', isCritical);
+          secRoot.classList.toggle('is-warn', isWarn);
+        }
+
+        const gradeLetter = isCritical
+          ? 'C'
+          : isWarn
+            ? 'B+'
+            : score >= 95 ? 'A+' :
+              score >= 88 ? 'A' :
+              score >= 80 ? 'A-' : 'B+';
+        const gradeTier = isCritical
+          ? 'CRITICAL · 紧急更新'
+          : hasUnreadFailWarn
+            ? 'WARNING · 异常登录'
+            : isWarn
+              ? 'ATTENTION · 待加固'
+              : score >= 90 ? 'OPTIMAL' : 'HARDENED';
+
+        const navBadge = $('sec-nav-score');
+        if (navBadge) {
+          navBadge.textContent = gradeLetter;
+          navBadge.classList.toggle('critical', isCritical);
+          navBadge.classList.toggle('warn', isWarn);
+        }
+
+        // 红色高危漏洞横幅
+        const urgentBanner = $('sec-urgent-banner');
+        if (urgentBanner) {
+          urgentBanner.classList.toggle('is-collapsed', !isCritical);
+          urgentBanner.setAttribute('aria-hidden', String(!isCritical));
+          if (isCritical && $('sec-urgent-text')) {
+            $('sec-urgent-text').textContent = `🚨 ${adv?.message || '检测到 Node.js 高危安全公告，请立即升级运行时版本'}`;
+          }
+          if ($('sec-urgent-link') && adv?.advisoryUrl) {
+            $('sec-urgent-link').href = adv.advisoryUrl;
+          }
+        }
+
+        // 黄色多次错误登录横幅（点“标记已读”后平滑收起并渐变为绿色）
+        const warnBanner = $('sec-warn-banner');
+        if (warnBanner) {
+          const showWarnBanner = isWarn && hasUnreadFailWarn;
+          warnBanner.classList.toggle('is-collapsed', !showWarnBanner);
+          warnBanner.setAttribute('aria-hidden', String(!showWarnBanner));
+          if (isWarn && hasUnreadFailWarn && $('sec-warn-text')) {
+            const ipInfo = m.lastFail?.ip ? `（最近来源 IP: ${m.lastFail.ip}）` : '';
+            $('sec-warn-text').textContent = `⚠️ 检测到近 24 小时有 ${f24} 次错误/异常登录尝试${ipInfo}，建议在下方「近期登录审计」核查后标记已读。`;
+          }
+        }
+
+        if ($('sec-grade-pill-text')) $('sec-grade-pill-text').textContent = `等级 ${gradeLetter} · ${gradeTier}`;
+        if ($('sec-hero-title')) {
+          $('sec-hero-title').textContent = isCritical
+            ? '检测到 Node.js 高危漏洞'
+            : hasUnreadFailWarn
+              ? '检测到多次错误登录'
+              : isWarn
+                ? '存在待加固项'
+                : '全站防护正常';
+        }
+
+        const runtimeShort = m.nodeVersion ? `Node v${m.nodeVersion}` : 'Cloudflare Workers';
+        if ($('sec-hero-sub')) {
+          $('sec-hero-sub').textContent = `在线 ${formatDurationShort(m.sessionAgeSec)} · ${m.cookiePrefix || 'STANDARD'} · ${runtimeShort} · 近 24h ${f24 === 0 ? '无异常' : f24 + ' 次拦截'}`;
+        }
+
+        const keyTotal = (m.activePasskeys || 0) + (m.activeSecurityKeys || 0);
+        if ($('sec-strip-auth')) {
+          $('sec-strip-auth').textContent = `${m.totpRequired ? 'TOTP' : '单密码'} · ${keyTotal} 密钥`;
+          $('sec-strip-auth').className = 'sec-tel-v mono ' + (m.passwordHashed && (m.totpRequired || keyTotal > 0) ? 'ok' : 'warn');
+        }
+        if ($('sec-strip-auth-sub')) {
+          $('sec-strip-auth-sub').textContent = `${m.passwordHashed ? 'PBKDF2' : '明文'} · Passkey ${m.activePasskeys || 0}`;
+        }
+
+        if ($('sec-strip-fail')) {
+          $('sec-strip-fail').textContent = f24 === 0 ? '0 次异常' : `${f24} 次异常`;
+          $('sec-strip-fail').className = 'sec-tel-v mono ' + (hasUnreadFailWarn ? 'warn' : 'ok');
+        }
+        if ($('sec-strip-fail-sub')) {
+          $('sec-strip-fail-sub').textContent = `近 7 天 ${f7} 次 · 今日成功 ${m.recentSuccess24h || 0}`;
+        }
+
+        if ($('sec-strip-runtime')) {
+          $('sec-strip-runtime').textContent = runtimeShort;
+          $('sec-strip-runtime').className = 'sec-tel-v mono ' + (isCritical ? 'critical' : 'ok');
+        }
+        if ($('sec-strip-runtime-sub')) {
+          $('sec-strip-runtime-sub').textContent = `Astro v${m.astroVersion || '--'} · ReScript v${m.rescriptVersion || '--'}`;
+        }
+
+        if (sec.csp) {
+          const protectDraft = cspDirty || (cspLastSavedAt > 0 && Date.now() - cspLastSavedAt < 65000);
+          if (protectDraft) {
+            cspDraft = {
+              ...cspDraft,
+              autoAllowed: Array.isArray(sec.csp.autoAllowed) ? sec.csp.autoAllowed : cspDraft.autoAllowed,
+              r2Origin: sec.csp.r2Origin || cspDraft.r2Origin,
+              reports: Array.isArray(sec.csp.reports) ? sec.csp.reports : cspDraft.reports,
+            };
+          } else {
+            cspDraft = {
+              mode: sec.csp.mode === 'relaxed' ? 'relaxed' : 'strict',
+              whitelist: Array.isArray(sec.csp.whitelist) ? sec.csp.whitelist.map((x) => ({ ...x })) : [],
+              blockedAutoOrigins: Array.isArray(sec.csp.blockedAutoOrigins) ? [...sec.csp.blockedAutoOrigins] : [],
+              autoAllowed: Array.isArray(sec.csp.autoAllowed) ? sec.csp.autoAllowed : [],
+              r2Origin: sec.csp.r2Origin || null,
+              source: sec.csp.source || 'default',
+              header: sec.csp.header || '',
+              reports: Array.isArray(sec.csp.reports) ? sec.csp.reports : [],
+            };
+          }
+          renderCspPanel();
+        }
+        const pkgs = Array.isArray(sec.packages) ? sec.packages : [];
+        if ($('sec-trigger-pkg-count')) $('sec-trigger-pkg-count').textContent = `${m.totalPlugins || pkgs.length}`;
+        const pkgList = $('sec-panel-packages');
+        if (pkgList) {
+          pkgList.innerHTML = '';
+          if (adv) {
+            const card = document.createElement('div');
+            card.className = 'sec-advisory-card' + (adv.threatLevel === 'critical' ? ' critical' : adv.threatLevel === 'warn' ? ' warn' : '');
+            const msg = document.createElement('span');
+            msg.textContent = `Node.js 安全公告核验（${adv.source || 'nodejs.org'}）：${adv.message || ''}`;
+            const lnk = document.createElement('a');
+            lnk.href = adv.advisoryUrl || 'https://nodejs.org/en/blog/vulnerability';
+            lnk.target = '_blank';
+            lnk.rel = 'noopener noreferrer';
+            lnk.textContent = '公告详情 ↗';
+            card.appendChild(msg);
+            card.appendChild(lnk);
+            pkgList.appendChild(card);
+          }
+          pkgs.forEach((pkg) => {
+            const row = document.createElement('div');
+            row.className = 'sec-pkg-row';
+            const left = document.createElement('div');
+            left.className = 'sec-pkg-left';
+            const dot = document.createElement('span');
+            dot.className = 'sec-dot' + (pkg.status === 'pass' ? '' : ' warn');
+            const meta = document.createElement('div');
+            const nameEl = document.createElement('div');
+            nameEl.className = 'sec-pkg-name mono';
+            nameEl.textContent = pkg.name || '';
+            const roleEl = document.createElement('div');
+            roleEl.className = 'sec-pkg-role';
+            roleEl.textContent = pkg.role || '';
+            meta.appendChild(nameEl);
+            meta.appendChild(roleEl);
+            left.appendChild(dot);
+            left.appendChild(meta);
+
+            const verEl = document.createElement('span');
+            verEl.className = 'sec-pkg-ver mono' + (pkg.status === 'pass' ? '' : ' warn');
+            verEl.textContent = pkg.version || '--';
+            row.appendChild(left);
+            row.appendChild(verEl);
+            pkgList.appendChild(row);
+          });
+        }
+
+        latestAuditLogs = Array.isArray(sec.auditLog) ? sec.auditLog : [];
+        if ($('sec-trigger-audit-count')) $('sec-trigger-audit-count').textContent = `${latestAuditLogs.length}`;
+        if ($('sec-slide-summary') && activeSecDrawerPanel === 'audit') {
+          $('sec-slide-summary').textContent = `共 ${latestAuditLogs.length} 条安全审计记录`;
+        }
+        renderAuditFeed();
+      }
+
+      // 供站长在控制台一键演练绿/黄/红三态：window.__quasarSecPreview('red' | 'yellow' | 'green')
+      window.__quasarSecPreview = (mode) => {
+        const base = lastSecurityData || {
+          score: 96,
+          grade: 'OPTIMAL',
+          nodeAdvisory: { threatLevel: 'safe', source: 'nodejs.org', message: '运行环境处于官方最新安全基线', advisoryUrl: 'https://nodejs.org/en/blog/vulnerability' },
+          metrics: { sessionAgeSec: 240, cookiePrefix: '__Host-', failed24h: 0, failed7d: 0, recentSuccess24h: 2, activePasskeys: 1, activeSecurityKeys: 0, passwordHashed: true, totpRequired: true, astroVersion: '7.4.14', rescriptVersion: '11.1.4', totalPlugins: 16 },
+          packages: [],
+          auditLog: [],
+        };
+        if (mode === 'red' || mode === 'critical') {
+          renderSecurityPosture({
+            ...base,
+            _isPreview: true,
+            score: 52,
+            grade: 'CRITICAL',
+            nodeAdvisory: {
+              ...(base.nodeAdvisory || {}),
+              threatLevel: 'critical',
+              source: 'nodejs.org',
+              message: '检测到 Node.js 官方安全公告：当前 v20.11.0 落后于安全修复版 v20.19.0（涉及 RCE / 证书验证绕过高危 CVE），请紧急升级',
+            },
+            metrics: { ...(base.metrics || {}), nodeVersion: '20.11.0' },
+          });
+        } else if (mode === 'yellow' || mode === 'warn') {
+          previewAckFailTs = 0;
+          renderSecurityPosture({
+            ...base,
+            _isPreview: true,
+            score: 86,
+            grade: 'HARDENED',
+            nodeAdvisory: { ...(base.nodeAdvisory || {}), threatLevel: 'safe' },
+            metrics: { ...(base.metrics || {}), failed24h: 4, failed7d: 6, lastFail: { ts: Date.now() + 1000, ip: '203.0.113.42' } },
+          });
+        } else {
+          loadOverviewTelemetry();
+        }
+      };
+
+      // 移动端侧边栏抽屉开关
+      function closeMobileNav() {
+        $('admin-sidebar')?.classList.remove('mobile-open');
+        $('mobile-nav-backdrop')?.classList.remove('open');
+      }
+      $('mobile-nav-btn')?.addEventListener('click', () => {
+        $('admin-sidebar')?.classList.toggle('mobile-open');
+        $('mobile-nav-backdrop')?.classList.toggle('open');
+      });
+      $('mobile-nav-backdrop')?.addEventListener('click', closeMobileNav);
+      $('nav-list')?.addEventListener('click', () => {
+        if (window.innerWidth <= 860) closeMobileNav();
+      });
+
+      $('sec-refresh-btn')?.addEventListener('click', async () => {
+        if (lastSecurityData) lastSecurityData._isPreview = false;
+        await loadOverviewTelemetry();
+        showToast('安全态势已刷新');
+      });
+
+      // 12s 轻量轮询（仅在已登录、页面可见且处于概览/安全态势页时触发，兼顾及时性与 KV 额度）
+      let lastAutoSyncAt = 0;
+      function triggerAutoTelemetrySync(minIntervalMs = 5000) {
+        if (!bootState.authenticated || document.visibilityState !== 'visible') return;
+        if (lastSecurityData?._isPreview) return;
+        if (!['security', 'overview'].includes(state.tab)) return;
+        const now = Date.now();
+        if (now - lastAutoSyncAt < minIntervalMs) return;
+        lastAutoSyncAt = now;
+        loadOverviewTelemetry();
+      }
+      document.addEventListener('visibilitychange', () => triggerAutoTelemetrySync(4000));
+      window.addEventListener('focus', () => triggerAutoTelemetrySync(4000));
+      setInterval(() => triggerAutoTelemetrySync(12000), 12000);
+      $('sec-revoke-btn')?.addEventListener('click', async () => {
+        if (!confirm('确认注销所有已登录设备的后台会话？')) return;
+        await fetch('/api/admin/auth?all=1', { method: 'DELETE' });
+        location.replace('/admin');
+      });
+
+      const ENCOURAGEMENTS = [
+        '「写下去，就对了。」 —— 史蒂芬·金（Stephen King）',
+        '「思考是写作的敌人。」 —— 雷·布莱伯利（Ray Bradbury）',
+        '「文字是思想的载体。」 —— 鲁迅',
+        '「你不需要很厉害才能开始，但你需要开始才能变得很厉害。」 —— 齐格·金克拉（Zig Ziglar）',
+        '「写作的秘诀就是动笔。」 —— 马克·吐温（Mark Twain）',
+        '「别去想写出一本书，先写好眼前这一句。」 —— 安·拉莫特（Anne Lamott）',
+        '「写下那些只有你能写出来的故事。」 —— 尼尔·盖曼（Neil Gaiman）',
+      ];
+      let quoteIdx = new Date().getDate() % ENCOURAGEMENTS.length;
+      function updateStreakQuote(next = false) {
+        if (next) quoteIdx = (quoteIdx + 1) % ENCOURAGEMENTS.length;
+        const qEl = $('streak-quote');
+        if (qEl) qEl.textContent = ENCOURAGEMENTS[quoteIdx];
+      }
+      $('streak-quote')?.addEventListener('click', () => updateStreakQuote(true));
+      updateStreakQuote(false);
+
+            const PREF_STORAGE_KEY = 'quasar_admin_prefs_v1';
+      const DEFAULT_PREFS = {
+        overviewWidget: 'streak',      // 'streak' | 'dispatch'
+        streakCadence: 'daily',        // 'daily' | 'weekly' | 'monthly'
+        defaultEditorMode: 'visual',   // 'visual' | 'split' | 'raw'
+        loginAnimation: true,
+      };
+      let lastWritingStreakData = null;
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(PREF_STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_PREFS };
+          return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+        } catch {
+          return { ...DEFAULT_PREFS };
+        }
+      }
+
+      function savePrefs(patch) {
+        const next = { ...loadPrefs(), ...patch };
+        try { localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(next)); } catch {}
+        state.editorMode = next.defaultEditorMode || 'visual';
+        applyOverviewWidgetPref();
+        renderSettingsUI();
+        return next;
+      }
+
+      function applyOverviewWidgetPref() {
+        const prefs = loadPrefs();
+        const isDispatch = prefs.overviewWidget === 'dispatch';
+        $('ov-widget-streak')?.classList.toggle('hidden', isDispatch);
+        $('ov-widget-dispatch')?.classList.toggle('hidden', !isDispatch);
+        if (isDispatch) {
+          if ($('ov-right-title')) $('ov-right-title').textContent = 'QUICK DISPATCH · 快捷工作流';
+          if ($('streak-week-meta')) $('streak-week-meta').textContent = '8 ACTIONS';
+        } else if (lastWritingStreakData) {
+          renderWritingStreak(lastWritingStreakData);
+        }
+      }
+
+      function renderSettingsUI() {
+        const prefs = loadPrefs();
+        document.querySelectorAll('.pref-card[data-pref-key]').forEach((card) => {
+          const k = card.getAttribute('data-pref-key');
+          const v = card.getAttribute('data-pref-val');
+          card.classList.toggle('active', String(prefs[k]) === v);
+        });
+        const cadencePanel = $('pref-cadence-panel');
+        if (cadencePanel) {
+          cadencePanel.style.opacity = prefs.overviewWidget === 'dispatch' ? '0.45' : '1';
+        }
+        const animCb = $('pref-login-anim');
+        if (animCb) animCb.checked = Boolean(prefs.loginAnimation);
+      }
+
+      document.querySelectorAll('.pref-card[data-pref-key]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const k = card.getAttribute('data-pref-key');
+          const v = card.getAttribute('data-pref-val');
+          if (!k || !v) return;
+          savePrefs({ [k]: v });
+          showToast('偏好设置已保存');
+        });
+      });
+
+      $('pref-login-anim')?.addEventListener('change', (e) => {
+        savePrefs({ loginAnimation: Boolean(e.target.checked) });
+        showToast('登录动效偏好已更新');
+      });
+
+      $('pref-reset-btn')?.addEventListener('click', () => {
+        try { localStorage.removeItem(PREF_STORAGE_KEY); } catch {}
+        savePrefs({ ...DEFAULT_PREFS });
+        showToast('已恢复默认设置');
+      });
+
+      const CADENCE_META = {
+        daily: {
+          title: 'DAILY STREAK · 每日写作打卡',
+          unit: '天连胜',
+          donePill: '今日已打卡 ✓',
+          todoPill: '今日待写作',
+          doneSub: (c, w) => `太棒了！今日已发布，近 ${w} 天累计完成 ${c} 天`,
+          todoSub: (s) => (s > 0 ? `今天写一篇即可延续 ${s + 1} 天连胜记录` : '写下今天的第一篇文章，点亮写作火焰'),
+          ctaDone: '趁热再写一篇灵感',
+          ctaTodo: '立即写一篇今日博客',
+          metaSuffix: 'DAYS',
+        },
+        weekly: {
+          title: 'WEEKLY STREAK · 每周写作打卡',
+          unit: '周连胜',
+          donePill: '本周已打卡 ✓',
+          todoPill: '本周待更新',
+          doneSub: (c, w) => `节奏稳健！本周已更新，近 ${w} 周累计打卡 ${c} 周`,
+          todoSub: (s) => (s > 0 ? `本周写一篇即可延续 ${s + 1} 周连胜记录` : '本周写一篇长文，点亮你的周更火焰'),
+          ctaDone: '本周再加更一篇',
+          ctaTodo: '立即写一篇本周博客',
+          metaSuffix: 'WEEKS',
+        },
+        monthly: {
+          title: 'MONTHLY STREAK · 每月写作打卡',
+          unit: '月连胜',
+          donePill: '本月已打卡 ✓',
+          todoPill: '本月待更新',
+          doneSub: (c, w) => `坚持可贵！本月已发布，近 ${w} 个月累计打卡 ${c} 月`,
+          todoSub: (s) => (s > 0 ? `本月写一篇即可延续 ${s + 1} 月连胜记录` : '本月写下一篇沉淀，点亮月度火焰'),
+          ctaDone: '本月再写一篇新作',
+          ctaTodo: '立即写一篇本月博客',
+          metaSuffix: 'MONTHS',
+        },
+      };
+
+      function renderWritingStreak(ws) {
+        if (!ws) return;
+        lastWritingStreakData = ws;
+        const prefs = loadPrefs();
+        if (prefs.overviewWidget === 'dispatch') {
+          applyOverviewWidgetPref();
+          return;
+        }
+        const cadence = CADENCE_META[prefs.streakCadence] ? prefs.streakCadence : 'daily';
+        const meta = CADENCE_META[cadence];
+        const bucket = ws[cadence] || ws.daily || { streak: 0, doneCurrent: false, countInWindow: 0, totalWindow: 7, items: [] };
+
+        if ($('ov-right-title')) $('ov-right-title').textContent = meta.title;
+        const streak = Number(bucket.streak) || 0;
+        const doneNow = Boolean(bucket.doneCurrent);
+        animateCount($('streak-num'), streak);
+        const unitEl = document.querySelector('.streak-unit');
+        if (unitEl) unitEl.textContent = meta.unit;
+        const flame = $('streak-flame-box');
+        if (flame) flame.classList.toggle('lit', doneNow || streak > 0);
+        const pill = $('streak-pill');
+        if (pill) {
+          pill.textContent = doneNow ? meta.donePill : meta.todoPill;
+          pill.classList.toggle('done', doneNow);
+        }
+        const sub = $('streak-sub');
+        if (sub) {
+          sub.textContent = doneNow
+            ? meta.doneSub(bucket.countInWindow || 1, bucket.totalWindow || 7)
+            : meta.todoSub(streak);
+        }
+        const weekMeta = $('streak-week-meta');
+        if (weekMeta) weekMeta.textContent = `文章·时刻·语阁 · ${bucket.countInWindow || 0}/${bucket.totalWindow || 7}`;
+        const cta = $('streak-write-btn');
+        if (cta) {
+          cta.innerHTML = `<span>${doneNow ? meta.ctaDone : meta.ctaTodo}</span><span aria-hidden="true">→</span>`;
+        }
+        const weekEl = $('streak-week');
+        if (weekEl && Array.isArray(bucket.items)) {
+          weekEl.classList.toggle('cols-6', bucket.items.length === 6);
+          weekEl.innerHTML = '';
+          bucket.items.forEach((d) => {
+            const tile = document.createElement('div');
+            tile.className = 'streak-day' + (d.done ? ' done' : '') + (d.isCurrent ? ' today' : '');
+            tile.title = `${d.key}${d.done ? ' · 已打卡' : ' · 未写作'}`;
+            tile.innerHTML = `<span class="streak-day-lbl">${d.label}</span><span class="streak-day-mark">${d.done ? '✓' : '·'}</span>`;
+            weekEl.appendChild(tile);
+          });
+        }
+      }
+
+      // 启动时同步本地偏好
+      state.editorMode = loadPrefs().defaultEditorMode || 'visual';
+      applyOverviewWidgetPref();
+      renderSettingsUI();
+
+      $('ov-refresh-btn')?.addEventListener('click', loadOverviewTelemetry);
+      document.querySelectorAll('[data-jump-tab]').forEach((el) => {
+        el.addEventListener('click', () => switchTab(el.getAttribute('data-jump-tab')));
+      });
+      document.querySelectorAll('[data-quick-new]').forEach((el) => {
+        el.addEventListener('click', () => switchTab(el.getAttribute('data-quick-new'), { createNew: true }));
+      });
+
+
+      // ==================== 站点配置 src/config.ts 无损解析、序列化与 6 步可视化向导 ====================
+      const CFG_EXPORTS = [
+        'SITE_CONFIG',
+        'NAVBAR_CONFIG',
+        'EARTH_CONFIG',
+        'POSTS_CONFIG',
+        'ALBUMS_CONFIG',
+        'NOTES_CONFIG',
+        'FRIENDS_CONFIG',
+        'ABOUT_CONFIG',
+        'BUCKET_CONFIG',
+        'INTRO_CONFIG',
+        'SEO_CONFIG',
+      ];
+
+      function parseConfigTs(code) {
+        try {
+          const s = String(code || '');
+          const n = s.length;
+          let i = 0;
+
+          const skipWs = () => {
+            while (i < n) {
+              const ch = s[i];
+              if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+                i++;
+              } else if (ch === '/' && s[i + 1] === '/') {
+                i += 2;
+                while (i < n && s[i] !== '\n') i++;
+              } else if (ch === '/' && s[i + 1] === '*') {
+                i += 2;
+                while (i < n && !(s[i] === '*' && s[i + 1] === '/')) i++;
+                i += 2;
+              } else {
+                break;
+              }
+            }
+          };
+
+          const readIdent = () => {
+            const start = i;
+            if (i < n && /[A-Za-z_$]/.test(s[i])) {
+              i++;
+              while (i < n && /[A-Za-z0-9_$]/.test(s[i])) i++;
+              return s.slice(start, i);
+            }
+            return '';
+          };
+
+          const readString = (quote) => {
+            i++; // skip opening quote
+            let out = '';
+            while (i < n) {
+              const ch = s[i];
+              if (ch === '\\') {
+                i++;
+                if (i >= n) break;
+                const esc = s[i++];
+                if (esc === 'n') out += '\n';
+                else if (esc === 'r') out += '\r';
+                else if (esc === 't') out += '\t';
+                else if (esc === 'b') out += '\b';
+                else if (esc === 'f') out += '\f';
+                else if (esc === 'u') {
+                  if (s[i] === '{') {
+                    const end = s.indexOf('}', i + 1);
+                    if (end !== -1) {
+                      out += String.fromCodePoint(parseInt(s.slice(i + 1, end), 16));
+                      i = end + 1;
+                    }
+                  } else {
+                    out += String.fromCharCode(parseInt(s.slice(i, i + 4), 16));
+                    i += 4;
+                  }
+                } else if (esc === 'x') {
+                  out += String.fromCharCode(parseInt(s.slice(i, i + 2), 16));
+                  i += 2;
+                } else {
+                  out += esc;
+                }
+              } else if (ch === quote) {
+                i++;
+                return out;
+              } else {
+                out += ch;
+                i++;
+              }
+            }
+            throw new Error('Unterminated string');
+          };
+
+          const skipTypeAssertion = () => {
+            skipWs();
+            if (s.slice(i, i + 2) === 'as' && !/[A-Za-z0-9_$]/.test(s[i + 2] || '')) {
+              i += 2;
+              while (i < n) {
+                skipWs();
+                const ch = s[i];
+                if (ch === ',' || ch === '}' || ch === ']' || ch === ';') break;
+                if (ch === "'" || ch === '"' || ch === '`') readString(ch);
+                else i++;
+              }
+            }
+          };
+
+          const parseValue = () => {
+            skipWs();
+            if (i >= n) throw new Error('Unexpected EOF');
+            const ch = s[i];
+            let val;
+            if (ch === '{') {
+              val = parseObject();
+            } else if (ch === '[') {
+              val = parseArray();
+            } else if (ch === '"' || ch === "'" || ch === '`') {
+              val = readString(ch);
+            } else if (ch === '-' || ch === '+' || (ch >= '0' && ch <= '9')) {
+              const start = i;
+              if (ch === '-' || ch === '+') i++;
+              while (i < n && /[0-9._eE+-]/.test(s[i])) i++;
+              val = Number(s.slice(start, i).replace(/_/g, ''));
+            } else {
+              const id = readIdent();
+              if (id === 'true') val = true;
+              else if (id === 'false') val = false;
+              else if (id === 'null') val = null;
+              else if (id === 'undefined') val = undefined;
+              else throw new Error('Unsupported token: ' + id);
+            }
+            skipTypeAssertion();
+            return val;
+          };
+
+          const parseArray = () => {
+            i++; // [
+            const arr = [];
+            while (i < n) {
+              skipWs();
+              if (s[i] === ']') { i++; return arr; }
+              arr.push(parseValue());
+              skipWs();
+              if (s[i] === ',') i++;
+            }
+            throw new Error('Unterminated array');
+          };
+
+          const parseObject = () => {
+            i++; // {
+            const obj = {};
+            while (i < n) {
+              skipWs();
+              if (s[i] === '}') { i++; return obj; }
+              let key;
+              if (s[i] === '"' || s[i] === "'" || s[i] === '`') {
+                key = readString(s[i]);
+              } else {
+                key = readIdent();
+              }
+              if (!key) throw new Error('Expected object key');
+              skipWs();
+              if (s[i] !== ':') throw new Error('Expected :');
+              i++;
+              obj[key] = parseValue();
+              skipWs();
+              if (s[i] === ',') i++;
+            }
+            throw new Error('Unterminated object');
+          };
+
+          const res = {};
+          while (i < n) {
+            skipWs();
+            if (i >= n) break;
+            const tok = readIdent();
+            if (tok === 'export') {
+              skipWs();
+              const kw = readIdent();
+              if (kw === 'const' || kw === 'let' || kw === 'var') {
+                skipWs();
+                const name = readIdent();
+                skipWs();
+                if (s[i] === ':') {
+                  while (i < n && s[i] !== '=') i++;
+                }
+                if (s[i] === '=') {
+                  i++;
+                  res[name] = parseValue();
+                  skipWs();
+                  if (s[i] === ';') i++;
+                  continue;
+                }
+              }
+            }
+            i++;
+          }
+          if (!res.SITE_CONFIG) return null;
+          return res;
+        } catch {
+          return null;
+        }
+      }
+
+      function tsString(val) {
+        const s = String(val ?? '');
+        if (s.includes('\n') || (s.includes('<svg') && s.length > 60)) {
+          return '`' + s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${') + '`';
+        }
+        return JSON.stringify(s);
+      }
+
+      function serializeValue(val, indent = 0, keyPath = '') {
+        const pad = '  '.repeat(indent);
+        const padIn = '  '.repeat(indent + 1);
+        if (val === null || val === undefined) return 'undefined';
+        if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+        if (typeof val === 'string') {
+          if (keyPath === 'FRIENDS_CONFIG.relay.type') {
+            return `${JSON.stringify(val)} as 'js' | 'html'`;
+          }
+          return tsString(val);
+        }
+        if (Array.isArray(val)) {
+          if (!val.length) return '[]';
+          const items = val.map((item) => padIn + serializeValue(item, indent + 1, keyPath));
+          return '[\n' + items.join(',\n') + '\n' + pad + ']';
+        }
+        if (typeof val === 'object') {
+          const entries = Object.entries(val).filter(([, v]) => v !== undefined);
+          if (!entries.length) return '{}';
+          const lines = entries.map(([k, v]) => {
+            const safeKey = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+            const nextPath = keyPath ? `${keyPath}.${k}` : k;
+            return `${padIn}${safeKey}: ${serializeValue(v, indent + 1, nextPath)}`;
+          });
+          return '{\n' + lines.join(',\n') + '\n' + pad + '}';
+        }
+        return JSON.stringify(val);
+      }
+
+      function serializeConfigTs(cfg) {
+        const chunks = ['// src/config.ts — 由 Quasar Admin 可视化配置向导生成\n'];
+        for (const key of CFG_EXPORTS) {
+          if (cfg[key] !== undefined) {
+            chunks.push(`export const ${key} = ${serializeValue(cfg[key], 0, key)};\n`);
+          }
+        }
+        return chunks.join('\n');
+      }
+
+      function markCfgDirty() { state.dirty = true; }
+      function getByPath(obj, path) {
+        return path.split('.').reduce((acc, k) => (acc && acc[k] !== undefined ? acc[k] : undefined), obj);
+      }
+      function setByPath(obj, path, value) {
+        const parts = path.split('.');
+        let cur = obj;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (!cur[parts[i]] || typeof cur[parts[i]] !== 'object') cur[parts[i]] = {};
+          cur = cur[parts[i]];
+        }
+        cur[parts[parts.length - 1]] = value;
+        markCfgDirty();
+      }
+
+      function makeGroup(title, subtitle) {
+        const g = document.createElement('div');
+        g.className = 'cfg-group';
+        g.innerHTML = `<div class="cfg-group-hd"><span>${title}</span><span class="mono" style="opacity:0.45;font-weight:400;">${subtitle || ''}</span></div><div class="cfg-group-bd"></div>`;
+        return { el: g, bd: g.querySelector('.cfg-group-bd') };
+      }
+
+      function addTextField(bd, label, path, opts = {}) {
+        const wrap = document.createElement('div');
+        wrap.className = 'cfg-field' + (opts.full ? ' full' : '');
+        const val = getByPath(state.cfg, path) ?? '';
+        wrap.innerHTML = `<label class="cfg-label"><span>${label}</span><span class="mono" style="opacity:0.38;">${opts.hint || ''}</span></label>`;
+        if (opts.type === 'textarea') {
+          const ta = document.createElement('textarea');
+          ta.className = 'cfg-textarea';
+          ta.value = String(val);
+          ta.addEventListener('input', () => setByPath(state.cfg, path, ta.value));
+          wrap.appendChild(ta);
+        } else if (opts.type === 'color') {
+          const row = document.createElement('div');
+          row.className = 'cfg-color-row';
+          const picker = document.createElement('input');
+          picker.type = 'color';
+          picker.className = 'cfg-color-picker';
+          picker.value = /^#[0-9a-fA-F]{6}$/.test(String(val)) ? String(val) : '#015EFB';
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'cfg-input mono';
+          inp.value = String(val);
+          picker.addEventListener('input', () => { inp.value = picker.value; setByPath(state.cfg, path, picker.value); });
+          inp.addEventListener('input', () => {
+            if (/^#[0-9a-fA-F]{6}$/.test(inp.value)) picker.value = inp.value;
+            setByPath(state.cfg, path, inp.value);
+          });
+          row.append(picker, inp);
+          wrap.appendChild(row);
+        } else if (opts.type === 'image') {
+          const row = document.createElement('div');
+          row.className = 'cfg-color-row';
+          const img = document.createElement('img');
+          img.className = 'cfg-preview-img';
+          img.alt = '';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          const applyCfgImgSrc = (raw) => {
+            const rawStr = String(raw || '').trim();
+            delete img.dataset.fbTried;
+            delete img.dataset.localFbTried;
+            const fbUrl = getR2FallbackUrl(rawStr);
+            if (fbUrl) img.dataset.r2Fb = fbUrl;
+            else delete img.dataset.r2Fb;
+            if (rawStr.startsWith('/')) img.dataset.localFb = rawStr;
+            else delete img.dataset.localFb;
+            img.src = resolvePreviewMediaUrl(rawStr);
+          };
+          applyCfgImgSrc(val);
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'cfg-input mono';
+          inp.value = String(val);
+          inp.addEventListener('input', () => { applyCfgImgSrc(inp.value); setByPath(state.cfg, path, inp.value); });
+          row.append(img, inp);
+          wrap.appendChild(row);
+        } else if (opts.type === 'select') {
+          const sel = document.createElement('select');
+          sel.className = 'cfg-select';
+          for (const [v, text] of opts.options) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = text;
+            if (String(val) === v) o.selected = true;
+            sel.appendChild(o);
+          }
+          sel.addEventListener('change', () => setByPath(state.cfg, path, sel.value));
+          wrap.appendChild(sel);
+        } else {
+          const inp = document.createElement('input');
+          inp.type = opts.type || 'text';
+          if (opts.step) inp.step = opts.step;
+          inp.className = 'cfg-input' + (opts.mono ? ' mono' : '');
+          inp.value = String(val);
+          inp.addEventListener('input', () => {
+            setByPath(state.cfg, path, opts.type === 'number' ? Number(inp.value) : inp.value);
+          });
+          wrap.appendChild(inp);
+        }
+        bd.appendChild(wrap);
+      }
+
+      function addToggleField(bd, label, hint, path) {
+        const wrap = document.createElement('div');
+        wrap.className = 'cfg-field full';
+        const row = document.createElement('label');
+        row.className = 'cfg-toggle-row';
+        const left = document.createElement('div');
+        const titleEl = document.createElement('div');
+        titleEl.style.fontSize = '13px';
+        titleEl.style.fontWeight = '500';
+        titleEl.textContent = label;
+        const hintEl = document.createElement('div');
+        hintEl.style.fontSize = '11.5px';
+        hintEl.style.color = 'var(--subtle)';
+        hintEl.style.marginTop = '2px';
+        hintEl.textContent = hint || '';
+        left.append(titleEl, hintEl);
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.className = 'cfg-toggle-switch';
+        chk.checked = getByPath(state.cfg, path) !== false;
+        chk.addEventListener('change', () => setByPath(state.cfg, path, chk.checked));
+        row.append(left, chk);
+        wrap.appendChild(row);
+        bd.appendChild(wrap);
+      }
+
+      function renderConfigGui() {
+        const body = $('cfg-body');
+        if (!body || !state.cfg) return;
+        document.querySelectorAll('#cfg-steps .cfg-step').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-cfg-step') === state.cfgStep);
+        });
+        body.innerHTML = '';
+        const step = state.cfgStep;
+
+        if (step === 'site') {
+          const g1 = makeGroup('品牌标识与视觉', 'SITE_CONFIG');
+          addTextField(g1.bd, '站点标题', 'SITE_CONFIG.title');
+          addTextField(g1.bd, 'Logo 短名称', 'SITE_CONFIG.logo');
+          addTextField(g1.bd, '站点副标题', 'SITE_CONFIG.subtitle', { full: true });
+          addTextField(g1.bd, '全局主题色', 'SITE_CONFIG.themeColor', { type: 'color', hint: '开屏与光标主色' });
+          addTextField(g1.bd, '版权归属名称', 'SITE_CONFIG.copyRight');
+          addTextField(g1.bd, '博主头像路径', 'SITE_CONFIG.avatar.src', { type: 'image' });
+          addTextField(g1.bd, '头像替代文本 (Alt)', 'SITE_CONFIG.avatar.alt');
+          body.appendChild(g1.el);
+
+          const g2 = makeGroup('底部个人简介与问候语', 'BIO & GREETINGS');
+          addTextField(g2.bd, '顶部欢迎语', 'SITE_CONFIG.bioHeader');
+          addTextField(g2.bd, '简介主标题', 'SITE_CONFIG.bioTitle');
+          addTextField(g2.bd, '个人详细介绍', 'SITE_CONFIG.bioDesc', { type: 'textarea', full: true });
+          addTextField(g2.bd, '早晨问候', 'SITE_CONFIG.greetings.morning');
+          addTextField(g2.bd, '下午问候', 'SITE_CONFIG.greetings.afternoon');
+          addTextField(g2.bd, '傍晚问候', 'SITE_CONFIG.greetings.evening');
+          addTextField(g2.bd, '深夜问候', 'SITE_CONFIG.greetings.night');
+          addTextField(g2.bd, '特色标签 1', 'SITE_CONFIG.redStar1');
+          addTextField(g2.bd, '特色标签 2', 'SITE_CONFIG.redStar2');
+          addTextField(g2.bd, '特色标签 3', 'SITE_CONFIG.redStar3', { full: true });
+          body.appendChild(g2.el);
+
+          const g3 = makeGroup('每日一句语录库', 'QUOTES');
+          const listWrap = document.createElement('div');
+          listWrap.className = 'cfg-field full';
+          const list = document.createElement('div');
+          list.className = 'cfg-list';
+          const quotes = Array.isArray(state.cfg.SITE_CONFIG?.quotes) ? state.cfg.SITE_CONFIG.quotes : [];
+          const rebuildQuotes = () => {
+            list.innerHTML = '';
+            quotes.forEach((q, idx) => {
+              const r = document.createElement('div');
+              r.className = 'cfg-list-row';
+              const inp = document.createElement('input');
+              inp.className = 'cfg-input';
+              inp.value = q;
+              inp.addEventListener('input', () => { quotes[idx] = inp.value; markCfgDirty(); });
+              const del = document.createElement('button');
+              del.type = 'button';
+              del.className = 'btn btn-danger';
+              del.textContent = '删除';
+              del.addEventListener('click', () => { quotes.splice(idx, 1); markCfgDirty(); rebuildQuotes(); });
+              r.append(inp, del);
+              list.appendChild(r);
+            });
+          };
+          rebuildQuotes();
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'btn';
+          addBtn.style.alignSelf = 'flex-start';
+          addBtn.textContent = '+ 新增一条语录';
+          addBtn.addEventListener('click', () => { quotes.push('新的句子。——作者'); markCfgDirty(); rebuildQuotes(); });
+          listWrap.append(list, addBtn);
+          g3.bd.appendChild(listWrap);
+          body.appendChild(g3.el);
+
+          const g4 = makeGroup('外链安全防护与错误页文案', 'GUARD & ERRORS');
+          addTextField(g4.bd, '外链弹窗副标', 'SITE_CONFIG.externalGuard.subtitle');
+          addTextField(g4.bd, '外链弹窗前缀', 'SITE_CONFIG.externalGuard.titlePrefix');
+          addTextField(g4.bd, '外链警示说明', 'SITE_CONFIG.externalGuard.description', { full: true });
+          addTextField(g4.bd, '404 迷失提示语', 'SITE_CONFIG.notFoundMessage', { full: true });
+          addTextField(g4.bd, '403 禁止访问提示', 'SITE_CONFIG.forbiddenMessage', { full: true });
+          body.appendChild(g4.el);
+
+          if (!state.cfg.SITE_CONFIG.license || typeof state.cfg.SITE_CONFIG.license !== 'object') {
+            state.cfg.SITE_CONFIG.license = {
+              enabled: true,
+              type: 'CC BY-NC-SA 4.0',
+              customText: '',
+              customUrl: '',
+            };
+          }
+          const g5 = makeGroup('文章许可协议（Creative Commons）', 'SITE_CONFIG.license');
+          addToggleField(
+            g5.bd,
+            '显示文章侧栏许可协议声明',
+            '关闭后文章详情页左侧栏底部将隐藏 CC 许可协议卡片',
+            'SITE_CONFIG.license.enabled'
+          );
+          addTextField(g5.bd, '许可协议类型', 'SITE_CONFIG.license.type', {
+            type: 'select',
+            full: true,
+            options: [
+              ['CC BY-NC-SA 4.0', 'CC BY-NC-SA 4.0（署名-非商业性使用-相同方式共享）'],
+              ['CC BY 4.0', 'CC BY 4.0（署名 4.0 国际）'],
+              ['CC BY-SA 4.0', 'CC BY-SA 4.0（署名-相同方式共享 4.0）'],
+              ['CC BY-NC 4.0', 'CC BY-NC 4.0（署名-非商业性使用 4.0）'],
+              ['CC BY-ND 4.0', 'CC BY-ND 4.0（署名-禁止演绎 4.0）'],
+              ['CC BY-NC-ND 4.0', 'CC BY-NC-ND 4.0（署名-非商业性使用-禁止演绎 4.0）'],
+              ['CC0 1.0', 'CC0 1.0（公共领域奉献）'],
+              ['ALL_RIGHTS_RESERVED', 'All Rights Reserved（保留所有权利）'],
+              ['CUSTOM', '自定义协议文案与链接'],
+            ],
+          });
+          addTextField(g5.bd, '自定义说明文案（可选）', 'SITE_CONFIG.license.customText', {
+            full: true,
+            hint: '留空则自动使用所选协议的标准中文说明；选「自定义」时作为协议标题展示',
+          });
+          addTextField(g5.bd, '自定义协议链接（可选）', 'SITE_CONFIG.license.customUrl', {
+            full: true,
+            mono: true,
+            hint: '留空则自动指向 Creative Commons 官方中文协议页',
+          });
+          body.appendChild(g5.el);
+        } else if (step === 'navbar') {
+          const g1 = makeGroup('顶部导航栏菜单', 'NAVBAR_CONFIG.navItems');
+          const navWrap = document.createElement('div');
+          navWrap.className = 'cfg-field full';
+          const list = document.createElement('div');
+          list.className = 'cfg-list';
+          const items = Array.isArray(state.cfg.NAVBAR_CONFIG?.navItems) ? state.cfg.NAVBAR_CONFIG.navItems : [];
+          const rebuildNav = () => {
+            list.innerHTML = '';
+            items.forEach((it, idx) => {
+              const r = document.createElement('div');
+              r.className = 'cfg-list-row';
+              const lInp = document.createElement('input');
+              lInp.className = 'cfg-input';
+              lInp.style.maxWidth = '150px';
+              lInp.placeholder = '名称';
+              lInp.value = it.label || '';
+              lInp.addEventListener('input', () => { it.label = lInp.value; markCfgDirty(); });
+              const uInp = document.createElement('input');
+              uInp.className = 'cfg-input mono';
+              uInp.placeholder = '/path';
+              uInp.value = it.url || '';
+              uInp.addEventListener('input', () => { it.url = uInp.value; markCfgDirty(); });
+              const del = document.createElement('button');
+              del.type = 'button';
+              del.className = 'btn btn-danger';
+              del.textContent = '移除';
+              del.addEventListener('click', () => { items.splice(idx, 1); markCfgDirty(); rebuildNav(); });
+              r.append(lInp, uInp, del);
+              list.appendChild(r);
+            });
+          };
+          rebuildNav();
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'btn';
+          addBtn.style.alignSelf = 'flex-start';
+          addBtn.textContent = '+ 添加导航项';
+          addBtn.addEventListener('click', () => { items.push({ label: '新栏目', url: '/new' }); markCfgDirty(); rebuildNav(); });
+          navWrap.append(list, addBtn);
+          g1.bd.appendChild(navWrap);
+          body.appendChild(g1.el);
+
+          const g2 = makeGroup('搜索栏与系统微提示语', 'TOASTS & LABELS');
+          addTextField(g2.bd, '搜索框占位文字', 'NAVBAR_CONFIG.searchBox', { full: true });
+          addTextField(g2.bd, '性能降级提示', 'NAVBAR_CONFIG.perfWarning');
+          addTextField(g2.bd, '动效恢复提示', 'NAVBAR_CONFIG.perfRestored');
+          addTextField(g2.bd, '手动静谧模式提示', 'NAVBAR_CONFIG.perfManualDegraded');
+          addTextField(g2.bd, '亮色模式切换提示', 'NAVBAR_CONFIG.themeLight');
+          addTextField(g2.bd, '暗黑模式切换提示', 'NAVBAR_CONFIG.themeDark');
+          addTextField(g2.bd, '移动端菜单标题', 'NAVBAR_CONFIG.mobileMenuTitle');
+          addTextField(g2.bd, '移动端歌词卡标题', 'NAVBAR_CONFIG.mobileLyricTitle');
+          body.appendChild(g2.el);
+        } else if (step === 'earth') {
+          const g1 = makeGroup('3D 地球初始对焦坐标', 'EARTH_CONFIG.focusLocation');
+          addTextField(g1.bd, '焦点城市名称', 'EARTH_CONFIG.focusLocation.name', { full: true });
+          addTextField(g1.bd, '纬度 (Latitude)', 'EARTH_CONFIG.focusLocation.latitude', { type: 'number', step: '0.0001', mono: true });
+          addTextField(g1.bd, '经度 (Longitude)', 'EARTH_CONFIG.focusLocation.longitude', { type: 'number', step: '0.0001', mono: true });
+
+          const presetWrap = document.createElement('div');
+          presetWrap.className = 'cfg-field full';
+          presetWrap.innerHTML = '<label class="cfg-label"><span>快捷城市坐标预设</span><span class="mono" style="opacity:0.4;">ONE-CLICK</span></label>';
+          const bar = document.createElement('div');
+          bar.className = 'cfg-preset-bar';
+          [
+            ['格林威治', 'Greenwich', 51.4769, 0.0005],
+            ['香港', 'Hong Kong', 22.3193, 114.1694],
+            ['广州', 'Guangzhou', 23.1291, 113.2644],
+            ['上海', 'Shanghai', 31.2304, 121.4737],
+            ['东京', 'Tokyo', 35.6762, 139.6503],
+            ['纽约', 'New York', 40.7128, -74.006],
+          ].forEach(([label, name, lat, lon]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'cfg-preset-btn';
+            b.textContent = label;
+            b.addEventListener('click', () => {
+              setByPath(state.cfg, 'EARTH_CONFIG.focusLocation.name', name);
+              setByPath(state.cfg, 'EARTH_CONFIG.focusLocation.latitude', lat);
+              setByPath(state.cfg, 'EARTH_CONFIG.focusLocation.longitude', lon);
+              renderConfigGui();
+              showToast(`地球焦点已切换至 ${label}`);
+            });
+            bar.appendChild(b);
+          });
+          presetWrap.appendChild(bar);
+          g1.bd.appendChild(presetWrap);
+          body.appendChild(g1.el);
+
+          const g2 = makeGroup('3D 渲染与色彩参数', 'EARTH_CONFIG.rendering');
+          const addRange = (label, path, min, max, stepVal, fmt) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'cfg-field full';
+            const cur = Number(getByPath(state.cfg, path) ?? min);
+            wrap.innerHTML = `<label class="cfg-label"><span>${label}</span><span class="mono">${fmt(cur)}</span></label>`;
+            const row = document.createElement('div');
+            row.className = 'cfg-range-row';
+            const r = document.createElement('input');
+            r.type = 'range';
+            r.min = String(min);
+            r.max = String(max);
+            r.step = String(stepVal);
+            r.value = String(cur);
+            r.addEventListener('input', () => {
+              const v = Number(r.value);
+              setByPath(state.cfg, path, v);
+              wrap.querySelector('.mono').textContent = fmt(v);
+            });
+            row.appendChild(r);
+            wrap.appendChild(row);
+            g2.bd.appendChild(wrap);
+          };
+          addRange('深空繁星数量 (starsCount)', 'EARTH_CONFIG.rendering.starsCount', 5000, 100000, 1000, (v) => v.toLocaleString() + ' 颗');
+          addRange('地球与大气饱和度 (saturation)', 'EARTH_CONFIG.rendering.saturation', 0.5, 1.2, 0.02, (v) => Math.round(v * 100) + '%');
+          body.appendChild(g2.el);
+        } else if (step === 'pages') {
+          const g1 = makeGroup('文章 / 相册 / 语阁 栏目头图文案', 'POSTS · ALBUMS · NOTES');
+          addTextField(g1.bd, '文章页标题', 'POSTS_CONFIG.title');
+          addTextField(g1.bd, '文章页副标题', 'POSTS_CONFIG.subtitle');
+          addTextField(g1.bd, '相册页标题', 'ALBUMS_CONFIG.title');
+          addTextField(g1.bd, 'Google Photos 分享 ID', 'ALBUMS_CONFIG.googleSharedId', { mono: true });
+          addTextField(g1.bd, '相册页副标题', 'ALBUMS_CONFIG.subtitle', { full: true });
+          addTextField(g1.bd, '语阁页标题', 'NOTES_CONFIG.title');
+          addTextField(g1.bd, '语阁页副标题', 'NOTES_CONFIG.subtitle');
+          body.appendChild(g1.el);
+
+          const g2 = makeGroup('友链页与开往接力配置', 'FRIENDS_CONFIG');
+          addTextField(g2.bd, '友链页标题', 'FRIENDS_CONFIG.title');
+          addTextField(g2.bd, '友链页副标题', 'FRIENDS_CONFIG.subtitle');
+          addTextField(g2.bd, '接力按钮文案', 'FRIENDS_CONFIG.relay.text');
+          addTextField(g2.bd, '接力跳转模式', 'FRIENDS_CONFIG.relay.type', {
+            type: 'select',
+            options: [['js', 'JS 中转页模式 (js)'], ['html', '直接跳转网址 (html)']],
+          });
+          addTextField(g2.bd, '交换友链邮箱/链接', 'FRIENDS_CONFIG.exchange.link', { mono: true });
+          addTextField(g2.bd, '本站展示域名', 'FRIENDS_CONFIG.siteInfo.url', { mono: true });
+          addTextField(g2.bd, '本站展示头像', 'FRIENDS_CONFIG.siteInfo.avatar', { type: 'image', full: true });
+          body.appendChild(g2.el);
+        } else if (step === 'about') {
+          const g1 = makeGroup('关于页核心信息与倒计时', 'ABOUT_CONFIG');
+          addTextField(g1.bd, '个人展示名', 'ABOUT_CONFIG.name');
+          addTextField(g1.bd, '微信赞赏码图片路径', 'ABOUT_CONFIG.contact.wechatRewardImg', { type: 'image' });
+          addTextField(g1.bd, '个人宣言 (Manifesto)', 'ABOUT_CONFIG.manifesto', { type: 'textarea', full: true });
+          addTextField(g1.bd, '倒计时起始日期', 'ABOUT_CONFIG.retirement.startDate', { mono: true });
+          addTextField(g1.bd, '退休目标日期', 'ABOUT_CONFIG.retirement.targetDate', { mono: true });
+          addTextField(g1.bd, '倒计时标题', 'ABOUT_CONFIG.retirement.title', { full: true });
+          body.appendChild(g1.el);
+
+          const g2 = makeGroup('社交联系链接', 'ABOUT_CONFIG.contact.links');
+          const linksWrap = document.createElement('div');
+          linksWrap.className = 'cfg-field full';
+          const list = document.createElement('div');
+          list.className = 'cfg-list';
+          const links = Array.isArray(state.cfg.ABOUT_CONFIG?.contact?.links) ? state.cfg.ABOUT_CONFIG.contact.links : [];
+          links.forEach((lk) => {
+            const r = document.createElement('div');
+            r.className = 'cfg-list-row';
+            const nInp = document.createElement('input');
+            nInp.className = 'cfg-input';
+            nInp.style.maxWidth = '140px';
+            nInp.value = lk.name || '';
+            nInp.addEventListener('input', () => { lk.name = nInp.value; markCfgDirty(); });
+            const uInp = document.createElement('input');
+            uInp.className = 'cfg-input mono';
+            uInp.value = lk.url || '';
+            uInp.addEventListener('input', () => { lk.url = uInp.value; markCfgDirty(); });
+            r.append(nInp, uInp);
+            list.appendChild(r);
+          });
+          linksWrap.appendChild(list);
+          g2.bd.appendChild(linksWrap);
+          body.appendChild(g2.el);
+        } else if (step === 'bucket') {
+          const g1 = makeGroup('Cloudflare R2 存储桶落地页', 'BUCKET_CONFIG');
+          addTextField(g1.bd, '网页标题 (pageTitle)', 'BUCKET_CONFIG.pageTitle');
+          addTextField(g1.bd, '顶部标签 (tag)', 'BUCKET_CONFIG.tag', { mono: true });
+          addTextField(g1.bd, '主标题 (title)', 'BUCKET_CONFIG.title');
+          addTextField(g1.bd, '副标题说明 (subtitle)', 'BUCKET_CONFIG.subtitle');
+          addTextField(g1.bd, '按钮文案 (actionText)', 'BUCKET_CONFIG.actionText');
+          addTextField(g1.bd, '跳转目标 URL', 'BUCKET_CONFIG.actionUrl', { mono: true });
+          body.appendChild(g1.el);
+        } else if (step === 'intro') {
+          if (!state.cfg.INTRO_CONFIG || typeof state.cfg.INTRO_CONFIG !== 'object') {
+            state.cfg.INTRO_CONFIG = { enabled: true, word: 'Quasar', dotColor: '', bgColor: '#030303', bounce1Index: 2, bounce2Index: 6, stemIndex: 1 };
+          }
+          const g1 = makeGroup('首页开屏抛物线动画', 'INTRO_CONFIG');
+          addToggleField(g1.bd, '开启首页开屏动画', '关闭后访客将直接进入首页，不播放开屏动画', 'INTRO_CONFIG.enabled');
+          addTextField(g1.bd, '开屏品牌文字 (word)', 'INTRO_CONFIG.word', { hint: '支持英文或中文；若落点字母为 i 会自动渲染为无点 ı 承接弹跳方块' });
+          addTextField(g1.bd, '开屏背景色 (bgColor)', 'INTRO_CONFIG.bgColor', { type: 'color' });
+          addTextField(g1.bd, '弹跳方块颜色 (dotColor)', 'INTRO_CONFIG.dotColor', { mono: true, hint: '留空则自动跟随全局主题色 SITE_CONFIG.themeColor' });
+          addTextField(g1.bd, '第 1 次起跳字母下标', 'INTRO_CONFIG.bounce1Index', { type: 'number', mono: true, hint: '0 起算；设为 -1 自动计算' });
+          addTextField(g1.bd, '第 2 次落点字母下标', 'INTRO_CONFIG.bounce2Index', { type: 'number', mono: true, hint: '0 起算；设为 -1 自动计算' });
+          addTextField(g1.bd, '最终停驻字母下标 (stemIndex)', 'INTRO_CONFIG.stemIndex', { type: 'number', mono: true, hint: '0 起算；设为 -1 自动匹配字母 i/ı' });
+          body.appendChild(g1.el);
+        } else if (step === 'seo') {
+          if (!state.cfg.SEO_CONFIG || typeof state.cfg.SEO_CONFIG !== 'object') {
+            state.cfg.SEO_CONFIG = { metaTags: [], verifyFiles: [] };
+          }
+          if (!Array.isArray(state.cfg.SEO_CONFIG.metaTags)) state.cfg.SEO_CONFIG.metaTags = [];
+          if (!Array.isArray(state.cfg.SEO_CONFIG.verifyFiles)) state.cfg.SEO_CONFIG.verifyFiles = [];
+
+          // 1. 全局 <meta> 验证标签
+          const gMeta = makeGroup('全局 <meta> 收录与站长验证标签', 'SEO_CONFIG.metaTags');
+          const metaWrap = document.createElement('div');
+          metaWrap.className = 'cfg-field full';
+          const metaHint = document.createElement('div');
+          metaHint.className = 'cfg-hint';
+          metaHint.style.marginBottom = '8px';
+          metaHint.textContent = '配置后自动全局注入全站 <head>，支持 Google、百度、Bing、360、搜狗等站长平台验证。';
+          metaWrap.appendChild(metaHint);
+
+          const metaList = document.createElement('div');
+          metaList.className = 'cfg-list';
+          const renderMetaRows = () => {
+            metaList.innerHTML = '';
+            state.cfg.SEO_CONFIG.metaTags.forEach((tag, idx) => {
+              const r = document.createElement('div');
+              r.className = 'cfg-list-row';
+              const nInp = document.createElement('input');
+              nInp.className = 'cfg-input mono';
+              nInp.style.maxWidth = '230px';
+              nInp.placeholder = 'name（如 google-site-verification）';
+              nInp.value = tag.name || '';
+              nInp.addEventListener('input', () => { tag.name = nInp.value; markCfgDirty(); });
+              const cInp = document.createElement('input');
+              cInp.className = 'cfg-input mono';
+              cInp.placeholder = 'content 验证字符';
+              cInp.value = tag.content || '';
+              cInp.addEventListener('input', () => { tag.content = cInp.value; markCfgDirty(); });
+              const rm = document.createElement('button');
+              rm.type = 'button';
+              rm.className = 'btn';
+              rm.textContent = '×';
+              rm.addEventListener('click', () => {
+                state.cfg.SEO_CONFIG.metaTags.splice(idx, 1);
+                markCfgDirty();
+                renderMetaRows();
+              });
+              r.append(nInp, cInp, rm);
+              metaList.appendChild(r);
+            });
+          };
+          renderMetaRows();
+
+          const metaBtnRow = document.createElement('div');
+          metaBtnRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;';
+          const presets = [
+            ['+ Google', 'google-site-verification'],
+            ['+ 百度', 'baidu-site-verification'],
+            ['+ Bing', 'msvalidate.01'],
+            ['+ 360', '360-site-verification'],
+            ['+ 搜狗', 'sogou_site_verification'],
+            ['+ 自定义 Meta', ''],
+          ];
+          presets.forEach(([label, presetName]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn';
+            b.textContent = label;
+            b.addEventListener('click', () => {
+              state.cfg.SEO_CONFIG.metaTags.push({ name: presetName, content: '' });
+              markCfgDirty();
+              renderMetaRows();
+            });
+            metaBtnRow.appendChild(b);
+          });
+          metaWrap.append(metaList, metaBtnRow);
+          gMeta.bd.appendChild(metaWrap);
+          body.appendChild(gMeta.el);
+
+          // 2. 根目录验证文件（.txt / .html / .xml）
+          const gFiles = makeGroup('根目录站长验证文件（.txt / .html / .xml）', 'SEO_CONFIG.verifyFiles');
+          const filesWrap = document.createElement('div');
+          filesWrap.className = 'cfg-field full';
+          const filesHint = document.createElement('div');
+          filesHint.className = 'cfg-hint';
+          filesHint.style.marginBottom = '8px';
+          filesHint.textContent = '保存部署后，访问 https://你的域名/文件名 即可直接返回指定验证字符（无需手动往 public/ 建文件）。';
+          filesWrap.appendChild(filesHint);
+
+          const fileList = document.createElement('div');
+          fileList.className = 'cfg-list';
+          const renderFileRows = () => {
+            fileList.innerHTML = '';
+            state.cfg.SEO_CONFIG.verifyFiles.forEach((vf, idx) => {
+              const r = document.createElement('div');
+              r.className = 'cfg-list-row';
+              const fInp = document.createElement('input');
+              fInp.className = 'cfg-input mono';
+              fInp.style.maxWidth = '240px';
+              fInp.placeholder = '文件名（如 baidu_verify_xxx.txt）';
+              fInp.value = vf.filename || '';
+              fInp.addEventListener('input', () => { vf.filename = fInp.value.trim().replace(/^\/+/, ''); markCfgDirty(); });
+              const cInp = document.createElement('input');
+              cInp.className = 'cfg-input mono';
+              cInp.placeholder = '文件内需要填写的指定验证字符';
+              cInp.value = vf.content || '';
+              cInp.addEventListener('input', () => { vf.content = cInp.value; markCfgDirty(); });
+              const rm = document.createElement('button');
+              rm.type = 'button';
+              rm.className = 'btn';
+              rm.textContent = '×';
+              rm.addEventListener('click', () => {
+                state.cfg.SEO_CONFIG.verifyFiles.splice(idx, 1);
+                markCfgDirty();
+                renderFileRows();
+              });
+              r.append(fInp, cInp, rm);
+              fileList.appendChild(r);
+            });
+          };
+          renderFileRows();
+
+          const addFileBtn = document.createElement('button');
+          addFileBtn.type = 'button';
+          addFileBtn.className = 'btn';
+          addFileBtn.style.marginTop = '10px';
+          addFileBtn.textContent = '+ 添加根目录验证文件 (.txt / .html / .xml)';
+          addFileBtn.addEventListener('click', () => {
+            state.cfg.SEO_CONFIG.verifyFiles.push({ filename: '', content: '' });
+            markCfgDirty();
+            renderFileRows();
+          });
+          filesWrap.append(fileList, addFileBtn);
+          gFiles.bd.appendChild(filesWrap);
+          body.appendChild(gFiles.el);
+        }
+
+        triggerAnim(body);
+      }
+
+      $('cfg-steps')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.cfg-step');
+        if (!btn) return;
+        state.cfgStep = btn.getAttribute('data-cfg-step') || 'site';
+        renderConfigGui();
+      });
+
+      if (bootState.authenticated) {
+        const initTab = bootState.initialTab || 'overview';
+        if (initTab === 'overview') {
+          loadOverviewTelemetry();
+        } else {
+          switchTab(initTab, { force: true, fromPopstate: true, skipDirtyCheck: true });
+        }
+      }
+    </script>
+  </body>
+</html>

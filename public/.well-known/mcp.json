@@ -1,0 +1,40 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "version": "1.0",
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+    "name": "quasar-blog-mcp",
+    "title": "Quasar Blog MCP Server",
+    "version": "2.0.0",
+    "description": "Read-only Model Context Protocol server for browsing and searching public articles, notes, and moments on Quasar Blog."
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "/mcp"
+  },
+  "authentication": {
+    "required": false
+  },
+  "capabilities": {
+    "tools": {},
+    "resources": {}
+  },
+  "tools": [
+    {
+      "name": "list_posts",
+      "description": "List published blog posts with title, slug, date, category, tags, and URL."
+    },
+    {
+      "name": "get_post",
+      "description": "Read the full Markdown content and metadata of a single published blog post by slug."
+    },
+    {
+      "name": "search_blog",
+      "description": "Search across published blog posts, notes, and moments by keyword."
+    },
+    {
+      "name": "get_site_info",
+      "description": "Return public blog metadata, navigation routes, RSS feed, and privacy policy URLs."
+    }
+  ]
+}

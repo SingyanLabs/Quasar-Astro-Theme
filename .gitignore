@@ -1,0 +1,12 @@
+node_modules/
+.astro/
+dist/
+.env
+.env.*
+!.env.example
+.pnpm-debug.log*
+.vscode/
+pnpm-lock.yaml
+.quasar-cache/
+lib/bs/
+.bsb.lock

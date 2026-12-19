@@ -1,0 +1,14 @@
+---
+interface Props {
+  tagline?: string;
+  title: string;
+  subtitle: string;
+}
+
+const { title, subtitle } = Astro.props;
+---
+
+<header class="notes-header focus-hide animate-entrance" style="--stagger: 1;">
+  <h1 class="main-title">{title}</h1>
+  <p class="subtitle">{subtitle}</p>
+</header>

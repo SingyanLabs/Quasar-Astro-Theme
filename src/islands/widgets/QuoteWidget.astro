@@ -1,0 +1,57 @@
+---
+import { SITE_CONFIG } from '../../config.ts';
+
+const quotesList = (SITE_CONFIG as any).quotes || ['穿越逆境，直抵繁星。', '保持热爱，奔赴山海。'];
+const firstRaw = String(quotesList[0] || '');
+const firstParts = firstRaw.includes('——') ? firstRaw.split('——') : firstRaw.split('|');
+const initialText = (firstParts[0] || '').trim();
+const initialAuthor = firstParts[1] ? `— ${firstParts[1].trim()}` : '';
+---
+<quasar-quote-card class="glass-widget quote-card" id="quote-widget-island" data-quotes={JSON.stringify(quotesList)}>
+  <div class="quote-header">
+    <span class="quote-tag">DAILY QUOTE</span>
+    <button type="button" id="refresh-quote-btn" class="breathing-sphere-btn" title="点击切换语录" aria-label="切换下一条每日语录">
+      <span class="ring-core" aria-hidden="true"></span>
+      <span class="ring-outer" id="ring-outer-el" aria-hidden="true"></span>
+    </button>
+  </div>
+  <div class="quote-body">
+    <p class="quote-content" id="widget-quote-text">{initialText}</p>
+    <div class="quote-author-wrapper">
+      <span class="quote-author" id="widget-quote-author">{initialAuthor}</span>
+    </div>
+  </div>
+</quasar-quote-card>
+
+<script>
+  import './QuasarQuoteElement.ts';
+</script>
+
+<style is:global>
+  quasar-quote-card.quote-card { display: block; padding: 18px 22px; cursor: grab; touch-action: none; user-select: none; will-change: transform; position: relative; z-index: 1; min-height: 112px; }
+  quasar-quote-card.quote-card:active { cursor: grabbing; }
+  .quote-card .quote-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .quote-card .quote-tag { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.4); }
+
+  .quote-card .breathing-sphere-btn { position: relative; width: 22px; height: 22px; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; padding: 0; z-index: 10; }
+  .quote-card .ring-core { position: absolute; width: 7px; height: 7px; border-radius: 50%; background-color: var(--themeColor, #015EFB); box-shadow: 0 0 6px var(--themeColor, #015EFB); animation: ring-core-breath 2.4s infinite ease-in-out; }
+  .quote-card .ring-outer { position: absolute; width: 7px; height: 7px; border-radius: 50%; background-color: var(--themeColor, #015EFB); opacity: 0.33; animation: ring-outer-breath 2.4s infinite ease-in-out; }
+
+  @keyframes ring-core-breath { 0%, 100% { transform: scale(0.9); opacity: 1; } 50% { transform: scale(1.3); opacity: 1; } }
+  @keyframes ring-outer-breath { 0%, 100% { transform: scale(1); opacity: 0.33; } 50% { transform: scale(2.4); opacity: 0.33; } }
+  .quote-card .breathing-sphere-btn.is-clicked .ring-core, .quote-card .breathing-sphere-btn.is-clicked .ring-outer { animation: ring-click-pop 0.4s ease-out; }
+  @keyframes ring-click-pop { 0% { transform: scale(1); } 50% { transform: scale(1.8); } 100% { transform: scale(1); } }
+
+  .quote-card .quote-body { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 52px; }
+  .quote-card .quote-content { font-size: 0.85rem; color: #dddddd; line-height: 1.5; letter-spacing: 0.02em; margin: 0; }
+  .quote-card .quote-author-wrapper { display: flex; justify-content: flex-end; width: 100%; margin-top: 2px; }
+  .quote-card .quote-author { font-size: 0.68rem; color: rgba(255, 255, 255, 0.3); font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif; letter-spacing: 0.03em; text-align: right; }
+
+  html.light-mode .quote-card .quote-content { color: #1d1d1f !important; }
+  html.light-mode .quote-card .quote-author { color: rgba(0, 0, 0, 0.3) !important; }
+  html.light-mode .quote-card .quote-tag { color: rgba(0, 0, 0, 0.45) !important; }
+  @media (max-width: 768px) {
+    .right-panel-group:not(.is-open) .quote-card .ring-core,
+    .right-panel-group:not(.is-open) .quote-card .ring-outer { animation-play-state: paused; }
+  }
+</style>

@@ -1,0 +1,38 @@
+---
+// src/pages/admin/[module].astro — 管理后台各模块独立 URL 路由（零信任双重鉴权：未登录一律 403）
+import AdminWorkspaceShell from '../../islands/admin/AdminWorkspaceShell.astro';
+import { prepareAdminPage } from '../../islands/admin/admin-boot';
+import { isValidAdminModule } from '../../islands/admin/modules';
+import { createAdminForbiddenResponse, requireAdminSession } from '../../lib/admin-auth';
+
+export const prerender = false;
+
+// 路由内二次验签（防止绕过中间件或枚举有效模块名）
+const auth = await requireAdminSession(Astro.request, Astro.locals);
+if ('response' in auth) {
+  return createAdminForbiddenResponse();
+}
+
+const rawModule = Astro.params.module;
+if (!isValidAdminModule(rawModule)) {
+  return new Response('Not Found', {
+    status: 404,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'private, no-store',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+const ctx = await prepareAdminPage(Astro, rawModule);
+if (ctx.disabledResponse) return ctx.disabledResponse;
+---
+<AdminWorkspaceShell
+  bootState={ctx.bootState}
+  cspNonce={ctx.cspNonce}
+  hasPasskey={ctx.hasPasskey}
+  hasSecurityKey={ctx.hasSecurityKey}
+  hasAnyPasswordless={ctx.hasAnyPasswordless}
+  initialTab={rawModule}
+/>

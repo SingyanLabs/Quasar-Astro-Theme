@@ -1,0 +1,128 @@
+name: Sync Demo Branch for Cloudflare Workers (No-Cache)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-demo-branch
+  cancel-in-progress: true
+
+jobs:
+  sync-demo:
+    name: Prepare & Push Cloudflare Demo Branch (No-Cache + Read-Only Admin)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Configure Cloudflare Workers (no-cache) & Read-Only Demo Admin
+        run: |
+          node - << 'EOF'
+          const fs = require('fs');
+
+          // 1. Update astro.config.mjs: point canonical site URL to https://demo.singyan.top
+          let cfg = fs.readFileSync('astro.config.mjs', 'utf8');
+          cfg = cfg.replace(
+            /site:\s*'[^']+'/,
+            "site: 'https://demo.singyan.top'"
+          );
+          fs.writeFileSync('astro.config.mjs', cfg, 'utf8');
+
+          // 2. Lock package.json build script to Cloudflare target (even when runtime mode is no-cache)
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (pkg.scripts && typeof pkg.scripts.build === 'string') {
+            if (!pkg.scripts.build.includes('QUASAR_DEPLOY_TARGET=cloudflare')) {
+              pkg.scripts.build = pkg.scripts.build.replace(
+                'astro build',
+                'QUASAR_DEPLOY_TARGET=cloudflare astro build'
+              );
+            }
+          }
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+
+          // 3. Write Cloudflare Workers no-cache wrangler.toml with read-only /admin demo access
+          const demoWrangler = [
+            'name = "quasar-blog-demo"',
+            'main = "src/worker.ts"',
+            'compatibility_flags = ["nodejs_compat"]',
+            'compatibility_date = "2026-12-01"',
+            '',
+            '[vars]',
+            'QUASAR_RUNTIME_MODE = "no-cache"',
+            'QUASAR_DEPLOY_TARGET = "cloudflare"',
+            'QUASAR_ENABLE_ADMIN = "true"',
+            'QUASAR_ADMIN_DEMO_READONLY = "true"',
+            'ADMIN_PASSWORD = "admin"',
+            '',
+            '[observability.logs]',
+            'enabled = true',
+            'head_sampling_rate = 1',
+            'invocation_logs = true',
+            'persist = true',
+            '',
+            '[observability.traces]',
+            'enabled = true',
+            'head_sampling_rate = 0.2',
+            'persist = true',
+            '',
+          ].join('\n');
+          fs.writeFileSync('wrangler.toml', demoWrangler, 'utf8');
+
+          // 4. Sync demo domain in public/robots.txt & public/.well-known/security.txt
+          if (fs.existsSync('public/robots.txt')) {
+            let robots = fs.readFileSync('public/robots.txt', 'utf8');
+            robots = robots.replace(
+              /Sitemap:\s*\S+/,
+              'Sitemap: https://demo.singyan.top/sitemap.xml'
+            );
+            fs.writeFileSync('public/robots.txt', robots, 'utf8');
+          }
+
+          if (fs.existsSync('public/.well-known/security.txt')) {
+            let sec = fs.readFileSync('public/.well-known/security.txt', 'utf8');
+            sec = sec.replace(/https:\/\/example\.com/g, 'https://demo.singyan.top');
+            fs.writeFileSync('public/.well-known/security.txt', sec, 'utf8');
+          }
+
+          // 5. Ensure demo Google Photos shared album ID is configured on demo branch
+          if (fs.existsSync('src/config.ts')) {
+            let siteCfg = fs.readFileSync('src/config.ts', 'utf8');
+            siteCfg = siteCfg.replace(
+              /googleSharedId:\s*['"][^'"]*['"]/,
+              "googleSharedId: 'PtUsaMmHbd132Z749'"
+            );
+            fs.writeFileSync('src/config.ts', siteCfg, 'utf8');
+          }
+          EOF
+
+      - name: Verify generated wrangler.toml & astro.config.mjs
+        run: |
+          cat wrangler.toml
+          grep -n "demo.singyan.top" astro.config.mjs public/robots.txt
+
+      - name: Push to demo branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan demo-deploy
+          git add -A
+          git commit -m "chore(demo): sync from main (${GITHUB_SHA::7}) for Cloudflare Workers (no-cache)"
+          git push --force origin HEAD:refs/heads/demo

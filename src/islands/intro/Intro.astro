@@ -1,0 +1,79 @@
+---
+import IntroWord from './IntroWord.astro';
+import { INTRO_CONFIG } from '../../config';
+
+const introEnabled = INTRO_CONFIG?.enabled !== false;
+const introBgColor = String(INTRO_CONFIG?.bgColor || '#030303').trim() || '#030303';
+---
+{introEnabled ? (
+  <div id="intro-container" aria-hidden="true" style={`--introBgColor: ${introBgColor};`}>
+    <IntroWord />
+  </div>
+) : null}
+
+{introEnabled ? (
+  <script is:inline>
+    if (window._introHasPlayed || document.documentElement.classList.contains('perf-degraded')) {
+      const introEl = document.getElementById('intro-container');
+      if (introEl) introEl.style.display = 'none';
+      document.documentElement.classList.remove('is-intro-active');
+      window.__quasarIntroRevealed = true;
+    } else {
+      document.documentElement.classList.add('is-intro-active');
+      window.addEventListener('intro-complete', () => {
+        document.documentElement.classList.remove('is-intro-active');
+      }, { once: true });
+      // 安全兜底：若脚本加载异常导致开屏未启动，超时后自动放行，避免黑屏卡死
+      window.setTimeout(() => {
+        const introEl = document.getElementById('intro-container');
+        if (introEl && introEl.style.display !== 'none' && introEl.dataset.engineInited !== 'true') {
+          introEl.style.display = 'none';
+          window._introHasPlayed = true;
+          window.__quasarIntroRevealed = true;
+          document.documentElement.classList.remove('is-intro-active');
+          window.dispatchEvent(new Event('intro-reveal'));
+          window.dispatchEvent(new Event('intro-complete'));
+        }
+      }, 6000);
+    }
+  </script>
+) : (
+  <script is:inline>
+    window._introHasPlayed = true;
+    window.__quasarIntroRevealed = true;
+    document.documentElement.classList.remove('is-intro-active');
+    window.dispatchEvent(new Event('intro-reveal'));
+    window.dispatchEvent(new Event('intro-complete'));
+  </script>
+)}
+
+<script>
+  import { registerIsland } from '../../core/island-scheduler.js';
+  import { initIntroEngine } from './engine.js';
+
+  registerIsland('intro-island', {
+    selector: '#intro-container',
+    strategy: 'immediate',
+    mount({ signal }) {
+      return initIntroEngine(signal);
+    },
+  });
+</script>
+
+<style>
+  #intro-container {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: var(--introBgColor, #030303);
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+  :global(html.light-mode) #intro-container {
+    background-color: var(--introBgColor, #030303) !important;
+  }
+</style>
