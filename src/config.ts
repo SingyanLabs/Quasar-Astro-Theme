@@ -1,5 +1,5 @@
 /**
- * Quasar v2.0 RC — Centralized Site Configuration
+ * Quasar v2.0.0 — Centralized Site Configuration
  * 站点核心配置文件：80% 以上的品牌、导航、3D 地球、相册与个人展示均可在此一站式定制。
  */
 
@@ -131,7 +131,7 @@ export const ALBUMS_CONFIG = {
   title: 'Quasar Albums',
   subtitle: '光影流转之处，留存每一个值得回望的瞬间。',
   // 填入 Google Photos 公开分享链接末尾 ID（留空则展示空状态引导）
-  googleSharedId: '',
+  googleSharedId: 'PtUsaMmHbd132Z749',
 };
 
 // 语阁（Notes）页头部文案
@@ -184,7 +184,7 @@ export const ABOUT_CONFIG = {
   // 第二章：可拖拽灵感标签矩阵
   mosaicHeader: {
     title: 'Vibe Check · 主题特征切片',
-    subtitle: '关于 Quasar 2.0 RC 的设计理念与技术偏好。',
+    subtitle: '关于 Quasar 2.0 的设计理念与技术偏好。',
   },
   mosaicMatrix: [
     { title: '🚀 Astro v7', tag: 'Framework', rotate: '-3deg' },
@@ -292,4 +292,31 @@ export const ABOUT_CONFIG = {
     { label: '技术选型', target: '4' },
     { label: '保持联系', target: '5' },
   ],
+};
+
+// Cloudflare R2 存储桶根目录落地页配置（由 scripts/sync-r2.mjs 构建时自动生成并上传为 index.html）
+export const BUCKET_CONFIG = {
+  pageTitle: 'Edge Node | Quasar Blog',
+  tag: 'QUASAR · EDGE NODE',
+  title: '星轨之外，静默流转',
+  subtitle: '此域仅用于边缘分发，暂不提供公开浏览。',
+  actionText: '前往 Quasar Blog',
+  actionUrl: 'https://example.com/',
+};
+
+// 开屏字母弹跳动画配置
+export const INTRO_CONFIG = {
+  enabled: true,
+  word: 'Quasar',
+  dotColor: '',
+  bgColor: '#030303',
+  bounce1Index: 2,
+  bounce2Index: 5,
+  stemIndex: 1,
+};
+
+// 站点自定义 SEO Meta 与站长验证文件配置
+export const SEO_CONFIG = {
+  metaTags: [],
+  verifyFiles: [],
 };

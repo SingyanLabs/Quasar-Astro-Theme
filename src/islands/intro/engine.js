@@ -10,6 +10,8 @@ export async function initIntroEngine(signal) {
   if (window._introHasPlayed || document.documentElement.classList.contains('perf-degraded')) {
     container.style.display = 'none';
     window._introHasPlayed = true;
+    window.__quasarIntroRevealed = true;
+    window.dispatchEvent(new Event('intro-reveal'));
     window.dispatchEvent(new Event('intro-complete'));
     return () => {};
   }
@@ -34,13 +36,15 @@ export async function initIntroEngine(signal) {
   }
 
   const dot = document.getElementById('blue-dot');
-  const stem = document.getElementById('letter-a1');
-  const n1 = document.getElementById('letter-u');
-  const n2 = document.getElementById('letter-r');
+  const stem = document.getElementById('i-stem');
+  const n1 = document.getElementById('letter-n1');
+  const n2 = document.getElementById('letter-n2');
 
   if (!gsap || !dot || !stem || !n1 || !n2) {
     container.style.display = 'none';
     window._introHasPlayed = true;
+    window.__quasarIntroRevealed = true;
+    window.dispatchEvent(new Event('intro-reveal'));
     window.dispatchEvent(new Event('intro-complete'));
     return () => {};
   }

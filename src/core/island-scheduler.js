@@ -246,6 +246,8 @@ function ensureScheduler() {
       strategy = 'immediate',
       idleTimeout = 1200,
       rootMargin = '200px 0px',
+      mediaQuery = '',
+      events = ['pointerdown', 'keydown', 'focusin'],
       mount,
     } = entry.config;
     const root = selector ? document.querySelector(selector) : document;
@@ -289,6 +291,33 @@ function ensureScheduler() {
         { rootMargin, threshold: 0.01 }
       );
       entry.cleanups.push(stop);
+    } else if (strategy === 'media' && mediaQuery && typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia(mediaQuery);
+      if (mql.matches) {
+        entry.cleanups.push(scheduleIdle(executeMount, idleTimeout));
+      } else {
+        const onChange = (ev) => {
+          if (ev.matches) {
+            mql.removeEventListener?.('change', onChange);
+            executeMount();
+          }
+        };
+        mql.addEventListener?.('change', onChange);
+        entry.cleanups.push(() => mql.removeEventListener?.('change', onChange));
+      }
+    } else if (strategy === 'interaction') {
+      const target = root instanceof Element ? root : document;
+      let fired = false;
+      const trigger = () => {
+        if (fired) return;
+        fired = true;
+        events.forEach((evName) => target.removeEventListener(evName, trigger, { capture: true }));
+        executeMount();
+      };
+      events.forEach((evName) => target.addEventListener(evName, trigger, { capture: true, passive: true }));
+      entry.cleanups.push(() => {
+        events.forEach((evName) => target.removeEventListener(evName, trigger, { capture: true }));
+      });
     } else {
       executeMount();
     }

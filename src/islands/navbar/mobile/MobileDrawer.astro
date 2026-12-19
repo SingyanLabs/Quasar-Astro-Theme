@@ -1,5 +1,7 @@
 ---
 import { NAVBAR_CONFIG } from '../../../config';
+import { filterNavItems } from '../../../lib/runtime/features';
+const visibleNavItems = filterNavItems(NAVBAR_CONFIG.navItems);
 
 const menuTitle = NAVBAR_CONFIG.mobileMenuTitle || '菜单控制台';
 const lyricTitle = NAVBAR_CONFIG.mobileLyricTitle || '实时歌词看板';
@@ -10,12 +12,13 @@ const lyricTitle = NAVBAR_CONFIG.mobileLyricTitle || '实时歌词看板';
   <div class="drawer-anim-item drawer-header">
     <span class="drawer-title">{menuTitle}</span>
     <button type="button" class="drawer-close-btn" id="mobile-drawer-close" aria-label="关闭导航菜单">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      <svg class="drawer-close-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      <svg class="drawer-routing-spinner" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="20" fill="none" stroke-width="5" class="spinner-path"></circle></svg>
     </button>
   </div>
 
   <nav class="drawer-nav-list" aria-label="移动端导航">
-    {NAVBAR_CONFIG.navItems.map((item, index) => (
+    {visibleNavItems.map((item, index) => (
       <a href={item.url} class="drawer-anim-item drawer-nav-item" style={`--anim-delay: ${0.1 + index * 0.05}s`}>
         <span>{item.label}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="arrow-icon" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
@@ -92,8 +95,15 @@ const lyricTitle = NAVBAR_CONFIG.mobileLyricTitle || '实时歌词看板';
 
     .drawer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; --anim-delay: 0.05s; flex-shrink: 0; }
     .drawer-title { font-weight: 700; font-size: 1.1rem; color: #ffffff; }
-    .drawer-close-btn { background: none; border: none; color: #aaaaaa; cursor: pointer; padding: 4px; display: flex; }
-    .drawer-close-btn svg { width: 22px; height: 22px; }
+    .drawer-close-btn { background: none; border: none; color: #aaaaaa; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; }
+    .drawer-close-btn .drawer-close-x { width: 22px; height: 22px; display: block; }
+    .drawer-close-btn .drawer-routing-spinner { width: 20px; height: 20px; display: none; animation: navDrawerSpinnerRotate 0.85s linear infinite; }
+    .drawer-close-btn .drawer-routing-spinner .spinner-path { stroke: var(--themeColor, #015EFB) !important; stroke-linecap: round; stroke-dasharray: 90, 150; stroke-dashoffset: 0; }
+    .drawer-close-btn.is-loading .drawer-close-x,
+    :global(.quasar-navbar.is-routing) .drawer-close-btn .drawer-close-x { display: none !important; }
+    .drawer-close-btn.is-loading .drawer-routing-spinner,
+    :global(.quasar-navbar.is-routing) .drawer-close-btn .drawer-routing-spinner { display: block !important; }
+    @keyframes navDrawerSpinnerRotate { 100% { transform: rotate(360deg); } }
 
     .drawer-nav-list { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
     .drawer-nav-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: #ffffff; text-decoration: none; font-size: 0.95rem; font-weight: 500; }

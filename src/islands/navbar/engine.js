@@ -5,17 +5,36 @@ if (typeof window !== 'undefined' && !window.__QUASAR_ROUTE_PROGRESS_BOUND__) {
   window.__QUASAR_ROUTE_PROGRESS_BOUND__ = true;
 
   document.addEventListener('astro:before-preparation', () => {
-    document.getElementById('quasar-navbar-element')?.classList.add('is-routing');
+    window.__QUASAR_WAS_ROUTING__ = true;
+    const navbar = document.getElementById('quasar-navbar-element');
+    if (navbar) {
+      navbar.classList.remove('is-route-done');
+      navbar.classList.add('is-routing');
+    }
   });
 
   document.addEventListener('astro:page-load', () => {
     const navbar = document.getElementById('quasar-navbar-element');
+    const drawerClose = document.getElementById('mobile-drawer-close');
+    if (drawerClose) drawerClose.classList.remove('is-loading');
     const savedPerf = localStorage.getItem('quasar-perf') || sessionStorage.getItem('quasar-perf');
     const isDegraded = savedPerf === 'degraded';
     document.documentElement.classList.toggle('perf-degraded', isDegraded);
     if (navbar) {
       navbar.classList.toggle('perf-degraded', isDegraded);
       navbar.classList.remove('is-routing');
+      if (window.__QUASAR_WAS_ROUTING__ && !isDegraded) {
+        window.__QUASAR_WAS_ROUTING__ = false;
+        navbar.classList.remove('is-route-done');
+        void navbar.offsetWidth;
+        navbar.classList.add('is-route-done');
+        if (window.__QUASAR_ROUTE_DONE_TIMER__) clearTimeout(window.__QUASAR_ROUTE_DONE_TIMER__);
+        window.__QUASAR_ROUTE_DONE_TIMER__ = setTimeout(() => {
+          document.getElementById('quasar-navbar-element')?.classList.remove('is-route-done');
+        }, 760);
+      } else {
+        window.__QUASAR_WAS_ROUTING__ = false;
+      }
     }
   });
 }
@@ -34,7 +53,11 @@ export function initNavbarEngine(signal) {
   }
 
   if (!window.__QUASAR_AUDIO_PLAYER__) {
-    window.__QUASAR_AUDIO_PLAYER__ = new Audio();
+    const a = new Audio();
+    a.crossOrigin = 'anonymous';
+    window.__QUASAR_AUDIO_PLAYER__ = a;
+  } else if (!window.__QUASAR_AUDIO_PLAYER__.crossOrigin) {
+    window.__QUASAR_AUDIO_PLAYER__.crossOrigin = 'anonymous';
   }
   const audio = window.__QUASAR_AUDIO_PLAYER__;
 
@@ -657,6 +680,23 @@ export function initNavbarEngine(signal) {
   mobileMenuToggle?.addEventListener('click', () => toggleMobileDrawer(true), { signal });
   mobileDrawerClose?.addEventListener('click', () => toggleMobileDrawer(false), { signal });
   mobileDrawerOverlay?.addEventListener('click', () => toggleMobileDrawer(false), { signal });
+
+  const mobileDrawerNav = qId('mobile-drawer');
+  mobileDrawerNav?.addEventListener('click', (e) => {
+    const link = e.target?.closest?.('a.drawer-nav-item');
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (!href || href.startsWith('#')) return;
+    const curPath = window.location.pathname.replace(/\/$/, '') || '/';
+    const targetPath = href.replace(/\/$/, '') || '/';
+    if (curPath === targetPath) {
+      toggleMobileDrawer(false);
+      return;
+    }
+    mobileDrawerClose?.classList.add('is-loading');
+    navbarMain?.classList.add('is-routing');
+    window.__QUASAR_WAS_ROUTING__ = true;
+  }, { signal });
 
   const initRafId = requestAnimationFrame(() => {
     if (signal.aborted) return;

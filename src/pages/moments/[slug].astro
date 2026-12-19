@@ -65,16 +65,34 @@ const momentBody = (activeEntry.body || '').replace(/\s+/g, ' ').trim();
 const momentDesc = (momentBody || activeData.subtitle || `${momentTitle} · ${SITE_CONFIG.title}`).slice(0, 160);
 const momentImage = activeData.thumbnail || activeData.images?.[0] || undefined;
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://example.com';
+const pad2 = (n: number | string) => String(n).padStart(2, '0');
+const rawMomentTime = String(activeData.time || activeData.date || '');
+const yrStr = getYear(activeEntry);
+const moNum = getMonth(activeEntry).replace('月', '');
+const dyStr = activeData.day ? String(activeData.day).trim() : '';
+const hmMatch = rawMomentTime.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+const slugDateMatch = String(slug).match(/^(\d{4}-\d{2}-\d{2})/);
+const momentIsoDate =
+  yrStr && moNum && dyStr
+    ? `${yrStr}-${pad2(moNum)}-${pad2(dyStr)}T${pad2(hmMatch ? hmMatch[1] : 0)}:${pad2(hmMatch ? hmMatch[2] : 0)}:${pad2(hmMatch && hmMatch[3] ? hmMatch[3] : 0)}+08:00`
+    : slugDateMatch
+      ? `${slugDateMatch[1]}T00:00:00+08:00`
+      : new Date().toISOString();
 const momentJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SocialMediaPosting',
   headline: momentTitle,
   articleBody: momentBody || activeData.subtitle || momentTitle,
   description: momentDesc,
+  datePublished: momentIsoDate,
   url: `${siteOrigin}/moments/${encodeURIComponent(String(slug))}`,
   ...(momentImage ? { image: momentImage } : {}),
   ...(activeData.location ? { contentLocation: { '@type': 'Place', name: activeData.location } } : {}),
-  author: { '@type': 'Person', name: SITE_CONFIG.author || SITE_CONFIG.logo || 'Quasar' },
+  author: {
+    '@type': 'Person',
+    name: activeData.author || SITE_CONFIG.author || SITE_CONFIG.logo || 'Quasar',
+    url: siteOrigin,
+  },
   publisher: { '@type': 'Organization', name: SITE_CONFIG.title },
 };
 ---
@@ -84,9 +102,11 @@ const momentJsonLd = {
   title={`${momentTitle} | Moments - ${SITE_CONFIG.title}`}
   description={momentDesc}
   image={momentImage}
+  publishedTime={momentIsoDate}
   jsonLd={momentJsonLd}
 >
   <div class="split-viewport" data-active-slug={slug}>
+    <h1 class="sr-only">{momentTitle}</h1>
     <aside class="sidebar-timeline animate-sidebar">
       <div class="timeline-header animate-header">
         <h2>Moments</h2>

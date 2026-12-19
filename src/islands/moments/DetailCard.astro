@@ -18,6 +18,16 @@ interface Props {
 }
 
 const { item, isActive } = Astro.props;
+
+function formatSafeMomentHtml(raw: unknown): string {
+  const escaped = String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+  return escaped.replace(/\r\n|\r|\n/g, '<br />');
+}
 ---
 
 <article class={`detail-card ${isActive ? 'active' : ''}`} data-detail-id={item.id} data-title={item.title}>
@@ -36,14 +46,13 @@ const { item, isActive } = Astro.props;
     </div>
   </div>
 
-  <p class="detail-desc animate-el" set:html={item.bodyText ? item.bodyText.replace(/\r\n|\r|\n/g, '<br />') : ''}></p>
+  <p class="detail-desc animate-el" set:html={item.bodyText ? formatSafeMomentHtml(item.bodyText) : ''}></p>
 
   {item.images && item.images.length > 0 && (
     <div class={`detail-media-grid count-${item.images.length} animate-el`}>
       {item.images.map((img: string, imgIdx: number) => (
         <div class="media-box" data-moment-id={item.id} data-index={imgIdx}>
-          <!-- 增加 data-src 属性以适配 IndexedDB Base64 编码与元数据转换 -->
-          <img data-src={img} src={img} alt="" class="lazy-img" loading="lazy" />
+          <img data-src={img} alt="" class="lazy-img" loading="lazy" decoding="async" />
         </div>
       ))}
     </div>

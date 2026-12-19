@@ -1,23 +1,37 @@
 ---
-export const prerender = true;
+export const prerender = false;
 import { SITE_CONFIG, ALBUMS_CONFIG } from '../config';
+import { getQuasarFeatures } from '../lib/runtime/features';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AlbumsHeader from '../islands/albums/Header.astro';
 import AlbumsMasonry from '../islands/albums/Masonry.astro';
+
+const { enableAlbums } = getQuasarFeatures();
 ---
 
 <BaseLayout
   title={`${ALBUMS_CONFIG.nav} | ${SITE_CONFIG.title}`}
   description={`${ALBUMS_CONFIG.title}\n${ALBUMS_CONFIG.subtitle}`}
 >
-  <link slot="head" rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin />
+  {enableAlbums && (
+    <Fragment slot="head">
+      <link rel="preload" as="fetch" href="/api/albums?loadedCount=0" crossorigin="anonymous" />
+      <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin />
+    </Fragment>
+  )}
   <div class="gallery-viewport" define:vars={{ themeColor: SITE_CONFIG.themeColor }}>
     <AlbumsHeader />
-    <AlbumsMasonry />
+    {enableAlbums ? (
+      <AlbumsMasonry />
+    ) : (
+      <div style="max-width:540px;margin:48px auto;padding:28px;border-radius:16px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);text-align:center;color:#a1a1aa;font-size:0.95rem;line-height:1.7;">
+        当前站点已开启纯静态 SSG 模式，依赖 SSR 的云相册代理模块未启用。如需启用相册，请将环境变量 <code>QUASAR_ENABLE_ALBUMS=true</code> 并使用 Cloudflare 或 Node.js 模式部署。
+      </div>
+    )}
   </div>
 </BaseLayout>
 
-<script src="../islands/albums/engine.js"></script>
+{enableAlbums && <script src="../islands/albums/engine.js"></script>}
 
 <style is:global id="albums-style">
   @import "../islands/albums/style.css";

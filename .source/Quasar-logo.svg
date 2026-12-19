@@ -74,7 +74,7 @@
       <g transform="translate(245, -3)">
         <rect x="0" y="0" width="100" height="22" rx="11" fill="#015EFB" fill-opacity="0.08" stroke="#015EFB" stroke-opacity="0.2" stroke-width="1"/>
         <text x="50" y="14" text-anchor="middle" font-family="'Noto Sans', sans-serif" font-size="11" font-weight="700" fill="#015EFB" letter-spacing="1">
-          1.0.0 Version
+          2.0.0 Version
         </text>
       </g>
     </g>

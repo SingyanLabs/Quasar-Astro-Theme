@@ -1,10 +1,13 @@
 ---
+export const prerender = false;
 // src/pages/posts.astro
 import { getCollection } from 'astro:content';
 import { SITE_CONFIG, POSTS_CONFIG } from '../config.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../islands/posts/PostCard.astro';
+import PostsFilter from '../islands/posts/PostsFilter.svelte';
 import '../islands/posts/style.css';
+import '../islands/posts/morph.css';
 
 const rawPosts = await getCollection('posts');
 
@@ -59,13 +62,7 @@ const themeColorRgb = hexToRgb(themeColor);
         </div>
 
         {categories.length > 1 && (
-          <div class="category-filter-bar">
-            {categories.map((cat, idx) => (
-              <button class={`filter-btn ${idx === 0 ? 'active' : ''}`} data-category={cat} type="button">
-                {cat}
-              </button>
-            ))}
-          </div>
+          <PostsFilter categories={categories} client:idle />
         )}
       </header>
 
@@ -78,6 +75,7 @@ const themeColorRgb = hexToRgb(themeColor);
   </div>
 
   <script>
+    import '../islands/posts/morph-engine.js';
     import '../islands/posts/engine.js';
   </script>
 </BaseLayout>

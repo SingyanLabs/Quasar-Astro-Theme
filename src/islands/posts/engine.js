@@ -8,8 +8,10 @@ registerIsland('posts-list', {
     const filterBtns = root.querySelectorAll('.filter-btn');
     const postCards = root.querySelectorAll('.post-card');
     const isPerfDegraded = document.documentElement.classList.contains('perf-degraded');
+    const isReturningFromMorph = window.__quasarPostMorphState?.mode === 'out';
 
-    if (!isPerfDegraded && postCards.length > 0) {
+    // 从文章详情飞出返回列表时，跳过整页卡片渐入，让目标卡片无缝落位不闪烁
+    if (!isPerfDegraded && !isReturningFromMorph && postCards.length > 0) {
       const { gsap } = await loadGsap(false);
       if (gsap && !signal.aborted && root.isConnected) {
         gsap.killTweensOf([header, postCards]);
@@ -17,19 +19,19 @@ registerIsland('posts-list', {
           gsap.fromTo(
             header,
             { opacity: 0, y: 18 },
-            { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out', clearProps: 'transform,opacity' }
+            { opacity: 1, y: 0, duration: 0.42, ease: 'power3.out', clearProps: 'transform,opacity' }
           );
         }
         gsap.fromTo(
           postCards,
-          { opacity: 0, y: 26, scale: 0.98 },
+          { opacity: 0, y: 20, scale: 0.985 },
           {
             opacity: 1,
             y: 0,
             scale: 1,
-            duration: 0.55,
-            stagger: 0.06,
-            delay: 0.06,
+            duration: 0.44,
+            stagger: 0.04,
+            delay: 0.03,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
           }
@@ -37,6 +39,8 @@ registerIsland('posts-list', {
       }
     }
 
+    // 若已由 Svelte 5 群岛接管筛选交互，跳过重复原生事件绑定
+    if (root.querySelector('[data-svelte-island="posts-filter"]')) return;
     filterBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const selectedCategory = btn.dataset.category;

@@ -1,0 +1,28 @@
+name = 'quasar-blog'
+main = "src/worker.ts"
+compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.2
+persist = true
+
+# 如部署平台未自动继承 Dashboard 上的 KV 绑定，取消下方注释并填入 quasar-blog-session 的 Namespace ID
+# [[kv_namespaces]]
+# binding = "SESSION"
+# id = "YOUR_KV_NAMESPACE_ID"
+
+# 如需在 /admin 后台直接上传/管理 R2 媒体，取消下方注释并填入你的 R2 存储桶名（或在 Dashboard 绑定）
+# [[r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "YOUR_R2_BUCKET_NAME"

@@ -13,7 +13,7 @@ import { ABOUT_CONFIG } from '../../config';
       <div class="social-links-grid">
         {ABOUT_CONFIG.contact.links.map((link) => (
           <a href={link.url} target="_blank" rel="noopener noreferrer" class="social-glass-card anim-s6-card">
-            <div class="social-icon-wrapper" set:html={link.iconSvg} />
+            <div class="social-icon-wrapper" aria-hidden="true" set:html={link.iconSvg} />
             <span class="social-name">{link.name}</span>
           </a>
         ))}
@@ -23,7 +23,7 @@ import { ABOUT_CONFIG } from '../../config';
         <div class="reward-inner-glow"></div>
         <div class="qr-code-wrapper">
           {ABOUT_CONFIG.contact.wechatRewardImg ? (
-            <img src={ABOUT_CONFIG.contact.wechatRewardImg} alt="微信赞赏码" class="qr-code-img" />
+            <img src={ABOUT_CONFIG.contact.wechatRewardImg} alt="微信赞赏码" width="160" height="160" loading="lazy" decoding="async" class="qr-code-img" />
           ) : (
             <div class="qr-placeholder">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

@@ -10,10 +10,12 @@ const greetingsConfig = {
 };
 ---
 <div class="glass-widget weather-card" id="weather-widget-island" data-greetings={JSON.stringify(greetingsConfig)}>
-  <div class="widget-header">
-    <span class="greeting-text" id="widget-greeting">你好</span>
-    <span class="live-clock" id="widget-clock">00:00:00 <span class="ampm">AM</span></span>
-  </div>
+  <quasar-weather-clock data-greetings={JSON.stringify(greetingsConfig)}>
+    <div class="widget-header">
+      <span class="greeting-text" id="widget-greeting">你好</span>
+      <span class="live-clock" id="widget-clock">00:00:00 <span class="ampm">AM</span></span>
+    </div>
+  </quasar-weather-clock>
 
   <div class="widget-divider"></div>
 
@@ -41,6 +43,7 @@ const greetingsConfig = {
 
 <script>
   import { registerIsland } from '../../core/island-scheduler.js';
+  import './QuasarWeatherClock.ts';
 
   const weatherIconMap: Record<number, { icon: string; text: string }> = {
     0: { icon: '☀️', text: '晴朗' }, 1: { icon: '🌤️', text: '晴间多云' }, 2: { icon: '⛅', text: '多云' }, 3: { icon: '☁️', text: '阴天' },
@@ -97,7 +100,7 @@ const greetingsConfig = {
       };
       const isMobileHiddenPanel = window.matchMedia('(max-width: 768px)').matches &&
         !document.getElementById('home-right-panel')?.classList.contains('is-open');
-      if (!isMobileHiddenPanel) {
+      if (!isMobileHiddenPanel && !card.querySelector('quasar-weather-clock')) {
         startClock();
       } else {
         document.getElementById('mobile-widget-toggle')?.addEventListener('click', startClock, { once: true, signal });
@@ -252,9 +255,10 @@ const greetingsConfig = {
 <style>
   .weather-card { cursor: grab; touch-action: none; user-select: none; will-change: transform; position: relative; z-index: 1; min-height: 204px; }
   .weather-card:active { cursor: grabbing; }
-  .widget-header { display: flex; justify-content: space-between; align-items: center; }
-  .greeting-text { font-size: 0.95rem; font-weight: 700; color: #ffffff; letter-spacing: 0.02em; }
-  .live-clock { display: flex; align-items: baseline; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.85rem; color: var(--themeColor, #015EFB) !important; background: rgba(255, 255, 255, 0.08); padding: 4px 10px; border-radius: 12px; letter-spacing: 0.05em; min-width: 108px; }
+  .weather-card :global(quasar-weather-clock) { display: block; width: 100%; }
+  .weather-card :global(.widget-header) { display: flex; justify-content: space-between; align-items: center; }
+  .weather-card :global(.greeting-text) { font-size: 0.95rem; font-weight: 700; color: #ffffff; letter-spacing: 0.02em; }
+  .weather-card :global(.live-clock) { display: flex; align-items: baseline; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.85rem; color: var(--themeColor, #015EFB) !important; background: rgba(255, 255, 255, 0.08); padding: 4px 10px; border-radius: 12px; letter-spacing: 0.05em; min-width: 108px; }
   .widget-divider { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 16px 0; }
   .widget-weather-body { display: flex; justify-content: space-between; align-items: center; min-height: 54px; }
   .weather-left { display: flex; flex-direction: column; gap: 4px; }
@@ -279,8 +283,8 @@ const greetingsConfig = {
   :global(.hourly-temp) { font-family: 'Plus Jakarta Sans', sans-serif; font-variant-numeric: tabular-nums; font-size: 0.8rem; font-weight: 600; color: #cccccc; }
   :global(.hourly-pill-divider) { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.1); }
 
-  :global(html.light-mode) .live-clock { background: rgba(0, 0, 0, 0.06) !important; color: var(--themeColor, #015EFB) !important; }
-  :global(html.light-mode) .greeting-text, :global(html.light-mode) .location-name, :global(html.light-mode) .temp-display, :global(html.light-mode) .weather-desc { color: #1d1d1f !important; }
+  :global(html.light-mode) .weather-card :global(.live-clock) { background: rgba(0, 0, 0, 0.06) !important; color: var(--themeColor, #015EFB) !important; }
+  :global(html.light-mode) .weather-card :global(.greeting-text), :global(html.light-mode) .location-name, :global(html.light-mode) .temp-display, :global(html.light-mode) .weather-desc { color: #1d1d1f !important; }
   :global(html.light-mode) .no-data-tip { color: rgba(0, 0, 0, 0.55) !important; font-weight: 600 !important; }
   :global(html.light-mode) .widget-divider { background: rgba(0, 0, 0, 0.08) !important; }
   :global(html.light-mode) .relocate-btn { color: rgba(0, 0, 0, 0.6) !important; }

@@ -2,11 +2,11 @@
 const { post } = Astro.props;
 const postHref = `/posts/${encodeURIComponent(post.slug)}`;
 ---
-<article class="post-card" data-category={post.category} transition:name={`card-bg-${post.slug}`}>
+<article class="post-card" data-category={post.category} data-post-slug={post.slug} data-post-tags={JSON.stringify(post.tags || [])}>
   <a href={postHref} class="card-inner-link" aria-label={post.title}>
     {post.cover && (
       <div class="card-cover-box">
-        <img src={post.cover} alt={post.title} loading="lazy" transition:name={`card-cover-${post.slug}`} />
+        <img src={post.cover} alt={post.title} loading="lazy" />
         <span class="category-tag">{post.category}</span>
       </div>
     )}
@@ -19,7 +19,7 @@ const postHref = `/posts/${encodeURIComponent(post.slug)}`;
         </div>
       )}
 
-      <h2 class="post-title" transition:name={`card-title-${post.slug}`}>{post.title}</h2>
+      <h2 class="post-title">{post.title}</h2>
       <p class="post-desc">{post.description}</p>
 
       <div class="card-footer">

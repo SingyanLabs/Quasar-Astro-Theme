@@ -1,8 +1,32 @@
 ---
+interface InitialSong {
+  title?: string;
+  artist?: string;
+  album?: string;
+  audioUrl?: string;
+  coverUrl?: string;
+}
+
+interface Props {
+  initialSong?: InitialSong | null;
+}
+
+const { initialSong = null } = Astro.props;
+const initTitle = initialSong?.title || '曲目加载中...';
+const initArtistAlbum = initialSong?.artist
+  ? `${initialSong.artist} — ${initialSong.album || '未知專輯'}`
+  : 'Artist — Album';
+const initCoverStyle = initialSong?.coverUrl
+  ? `background-image: url('${initialSong.coverUrl.replace(/'/g, '%27')}'), var(--quasar-gravity-placeholder);`
+  : `background-image: var(--quasar-gravity-placeholder);`;
+const ext = (initialSong?.audioUrl || '').split('.').pop()?.split('?')[0]?.toUpperCase() || '';
+const isLossless = ['FLAC', 'WAV', 'ALAC', 'APE'].includes(ext);
+const initBadgeText = ext ? (isLossless ? `${ext} • 无损` : `${ext} • 高清`) : '标准音质';
+const initBadgeClass = `music-quality-badge ${isLossless ? 'lossless' : 'standard'}`;
 ---
 <div class="music-left-player">
   <div class="music-cover-box" id="cover-box">
-    <div id="music-cover" class="music-cover-img"></div>
+    <div id="music-cover" class="music-cover-img" style={initCoverStyle}></div>
   </div>
 
   <div class="music-timeline-box" id="progress-container">
@@ -11,14 +35,14 @@
     </div>
     <div class="music-time-row">
       <span id="time-current" class="tabular-time">0:00</span>
-      <span id="quality-badge" class="music-quality-badge">解析数据中...</span>
+      <span id="quality-badge" class={initBadgeClass}>{initBadgeText}</span>
       <span id="time-remaining" class="tabular-time">-0:00</span>
     </div>
   </div>
 
   <div class="music-meta">
-    <h1 id="music-title" class="music-song-title">曲目加载中...</h1>
-    <p id="music-artist-album" class="music-song-sub">Artist — Album</p>
+    <h1 id="music-title" class="music-song-title">{initTitle}</h1>
+    <p id="music-artist-album" class="music-song-sub">{initArtistAlbum}</p>
   </div>
 
   <div class="music-controls">

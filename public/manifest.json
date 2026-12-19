@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Quasar Blog",
   "short_name": "Quasar",
-  "description": "A cosmic-inspired Astro theme for posts, notes, moments, and labs.",
+  "description": "A cosmic-inspired Astro theme for posts, notes, moments, albums, and music.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

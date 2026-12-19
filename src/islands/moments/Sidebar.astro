@@ -58,7 +58,7 @@ const { moments, availableYears, availableMonths } = Astro.props;
           <span class="month-text">{item.month}</span>
         </div>
         <div class="thumb-col">
-          <img data-src={item.thumbnail} src={item.thumbnail} alt={item.title} class="lazy-img" loading="lazy" />
+          <img data-src={item.thumbnail} alt={item.title} class="lazy-img" loading="lazy" decoding="async" />
         </div>
         <div class="info-col">
           <h3 class="item-title">{item.title}</h3>

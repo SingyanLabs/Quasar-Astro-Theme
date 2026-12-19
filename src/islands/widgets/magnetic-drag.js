@@ -15,6 +15,14 @@ export async function attachMagneticDrag(card, canvasClass, signal) {
     canvas = document.createElement('canvas');
     canvas.className = canvasClass;
     canvas.setAttribute('aria-hidden', 'true');
+    // 必须在插入 flex 容器前就脱离文档流，防止低性能模式跳过尺寸计算时默认 300×150 的静态 canvas 把下方卡片撑开
+    canvas.style.position = 'absolute';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '0';
+    canvas.style.left = '0px';
+    canvas.style.top = '0px';
+    canvas.width = 0;
+    canvas.height = 0;
     card.parentNode.insertBefore(canvas, card);
   }
   const ctx = canvas.getContext('2d');
@@ -31,15 +39,21 @@ export async function attachMagneticDrag(card, canvasClass, signal) {
   };
 
   const updateCanvasDimensions = () => {
-    if (isLowPerfMode()) return;
+    canvas.style.position = 'absolute';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '0';
+    if (isLowPerfMode()) {
+      canvas.style.display = 'none';
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
+    canvas.style.display = '';
     const rect = card.getBoundingClientRect();
     canvas.width = rect.width + SNAP_THRESHOLD * 2;
     canvas.height = rect.height + SNAP_THRESHOLD * 2;
-    canvas.style.position = 'absolute';
     canvas.style.left = `${card.offsetLeft - SNAP_THRESHOLD}px`;
     canvas.style.top = `${card.offsetTop - SNAP_THRESHOLD}px`;
-    canvas.style.pointerEvents = 'none';
-    canvas.style.zIndex = '0';
   };
   updateCanvasDimensions();
 

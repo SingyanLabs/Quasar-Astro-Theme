@@ -4,7 +4,15 @@ import { SITE_CONFIG, ABOUT_CONFIG } from '../../config';
 <section class="story-stage active" id="stage-capabilities">
   <div class="stage-inner flex-center">
     <div class="avatar-wrapper anim-s1-avatar">
-      <img src={SITE_CONFIG.avatar.src} alt={SITE_CONFIG.avatar.alt} class="about-avatar-img" />
+      <img
+        src={SITE_CONFIG.avatar.src}
+        alt={SITE_CONFIG.avatar.alt}
+        width="88"
+        height="88"
+        fetchpriority="high"
+        decoding="async"
+        class="about-avatar-img"
+      />
     </div>
     
     <h1 class="stage-title-large anim-s1-title">About Me.</h1>

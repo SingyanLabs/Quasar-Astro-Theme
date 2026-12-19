@@ -100,6 +100,66 @@ const initPostDetailEngine = () => {
       }
     }
   });
+  // --- 5. 出版级表格容器封装（横向流畅滚动 + 边缘渐隐提示） ---
+  const mdTables = document.querySelectorAll('.markdown-body table');
+  mdTables.forEach((table) => {
+    if (table.closest('.md-table-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'md-table-wrap';
+    const scroller = document.createElement('div');
+    scroller.className = 'md-table-scroll';
+    table.parentNode?.insertBefore(wrap, table);
+    scroller.appendChild(table);
+    wrap.appendChild(scroller);
+
+    const syncScrollHints = () => {
+      const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      wrap.classList.toggle('can-scroll-left', scroller.scrollLeft > 4);
+      wrap.classList.toggle('can-scroll-right', maxScroll > 4 && scroller.scrollLeft < maxScroll - 4);
+    };
+    syncScrollHints();
+    scroller.addEventListener('scroll', syncScrollHints, { passive: true });
+    window.addEventListener('resize', syncScrollHints, { passive: true });
+  });
+
+  // --- 6. 代码块顶栏语言标识 + 一键复制 ---
+  const mdPres = document.querySelectorAll('.markdown-body > pre');
+  mdPres.forEach((pre) => {
+    if (pre.closest('.md-code-block')) return;
+    const codeEl = pre.querySelector('code');
+    const langMatch = (pre.getAttribute('data-language') || codeEl?.className || '').match(/language-([a-z0-9+#._-]+)/i);
+    const lang = pre.getAttribute('data-language') || (langMatch ? langMatch[1] : 'code');
+
+    const box = document.createElement('div');
+    box.className = 'md-code-block';
+    const header = document.createElement('div');
+    header.className = 'md-code-header';
+    const langSpan = document.createElement('span');
+    langSpan.className = 'md-code-lang';
+    langSpan.textContent = lang;
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'md-code-copy';
+    copyBtn.textContent = '复制';
+    copyBtn.onclick = async () => {
+      const text = codeEl ? codeEl.innerText : pre.innerText;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = '已复制';
+        copyBtn.classList.add('copied');
+        setTimeout(() => {
+          copyBtn.textContent = '复制';
+          copyBtn.classList.remove('copied');
+        }, 1600);
+      } catch {}
+    };
+    header.appendChild(langSpan);
+    header.appendChild(copyBtn);
+    pre.parentNode?.insertBefore(box, pre);
+    box.appendChild(header);
+    box.appendChild(pre);
+  });
+
 };
 
 document.addEventListener('astro:page-load', initPostDetailEngine);

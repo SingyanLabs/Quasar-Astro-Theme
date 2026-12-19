@@ -7,7 +7,7 @@ interface Props {
   avatar?: string;
 }
 
-const { tag = '// 本站信息', url = 'https://example.com', avatar = '/images/Avatar.webp' } = Astro.props;
+const { tag = '// 本站信息', url = 'https://example.com', avatar = '/pwa-192.png' } = Astro.props;
 const copyAllPayload = JSON.stringify(
   { name: SITE_CONFIG.title, url, description: SITE_CONFIG.subtitle, avatar },
   null,

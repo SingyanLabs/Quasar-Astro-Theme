@@ -1,8 +1,73 @@
 ---
+import { SITE_CONFIG } from '../../config.ts';
+
 const { data, pubDate, headings, recentPosts } = Astro.props;
+
+const LICENSE_PRESETS: Record<string, { code: string; name: string; desc: string; url: string }> = {
+  'CC BY-NC-SA 4.0': {
+    code: 'CC BY-NC-SA 4.0',
+    name: '署名-非商业性使用-相同方式共享 4.0',
+    desc: '转载请注明出处，禁止商业用途，衍生作品须采用相同许可。',
+    url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans',
+  },
+  'CC BY 4.0': {
+    code: 'CC BY 4.0',
+    name: '署名 4.0 国际',
+    desc: '自由共享与演绎，仅须标明原作者与出处。',
+    url: 'https://creativecommons.org/licenses/by/4.0/deed.zh-hans',
+  },
+  'CC BY-SA 4.0': {
+    code: 'CC BY-SA 4.0',
+    name: '署名-相同方式共享 4.0',
+    desc: '须标明出处，改编作品需沿用相同许可协议。',
+    url: 'https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans',
+  },
+  'CC BY-NC 4.0': {
+    code: 'CC BY-NC 4.0',
+    name: '署名-非商业性使用 4.0',
+    desc: '须标明出处，禁止用于商业目的。',
+    url: 'https://creativecommons.org/licenses/by-nc/4.0/deed.zh-hans',
+  },
+  'CC BY-ND 4.0': {
+    code: 'CC BY-ND 4.0',
+    name: '署名-禁止演绎 4.0',
+    desc: '须标明出处，禁止对原文进行修改或衍生创作。',
+    url: 'https://creativecommons.org/licenses/by-nd/4.0/deed.zh-hans',
+  },
+  'CC BY-NC-ND 4.0': {
+    code: 'CC BY-NC-ND 4.0',
+    name: '署名-非商业性使用-禁止演绎 4.0',
+    desc: '须标明出处，禁止商业用途与任何形式演绎。',
+    url: 'https://creativecommons.org/licenses/by-nc-nd/4.0/deed.zh-hans',
+  },
+  'CC0 1.0': {
+    code: 'CC0 1.0',
+    name: 'CC0 1.0 公共领域奉献',
+    desc: '作者已放弃版权限制，可自由复制、修改与传播。',
+    url: 'https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans',
+  },
+  'ALL_RIGHTS_RESERVED': {
+    code: 'All Rights Reserved',
+    name: '保留所有权利',
+    desc: '未经作者书面许可，禁止任何形式的转载或商业使用。',
+    url: '',
+  },
+};
+
+const rawLic = (SITE_CONFIG as any)?.license;
+const licEnabled = rawLic === false ? false : (rawLic?.enabled !== false && rawLic?.type !== 'OFF');
+const licType = String(rawLic?.type || 'CC BY-NC-SA 4.0').trim();
+const preset = LICENSE_PRESETS[licType] || LICENSE_PRESETS['CC BY-NC-SA 4.0'];
+const licCode = licType === 'CUSTOM'
+  ? (String(rawLic?.customText || '').trim() || 'CC BY-NC-SA 4.0')
+  : preset.code;
+const licDesc = String(rawLic?.customText || '').trim() && licType !== 'CUSTOM'
+  ? String(rawLic.customText).trim()
+  : (licType === 'CUSTOM' ? '本文遵循自定义版权许可声明。' : preset.desc);
+const licUrl = String(rawLic?.customUrl || '').trim() || (licType === 'CUSTOM' ? '' : preset.url);
 ---
 <!-- ️ 桌面端侧边栏（包含元信息、目录与最近发布） -->
-<aside class="left-sidebar" transition:animate="fade">
+<aside class="left-sidebar">
   <div class="sticky-sidebar-wrapper">
     
     <a href="/posts" class="back-link">
@@ -65,13 +130,33 @@ const { data, pubDate, headings, recentPosts } = Astro.props;
         </ul>
       </div>
     )}
+
+    <!-- 桌面端知识共享许可协议声明 -->
+    {licEnabled && (
+      <div class="sidebar-box license-box desktop-only-box">
+        <div class="license-head">
+          <svg class="license-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <path d="M10.5 9.8a2.5 2.5 0 1 0 0 4.4"></path>
+            <path d="M15.6 9.8a2.5 2.5 0 1 0 0 4.4"></path>
+          </svg>
+          {licUrl ? (
+            <a href={licUrl} target="_blank" rel="license noopener noreferrer" class="license-code-link">{licCode}</a>
+          ) : (
+            <span class="license-code">{licCode}</span>
+          )}
+        </div>
+        <p class="license-desc">{licDesc}</p>
+      </div>
+    )}
   </div>
 </aside>
 
 <!-- 移动端悬浮胶囊按钮 (FAB) -->
 <div class="mobile-toc-fab-wrapper">
-  <button id="mobile-toc-btn" class="mobile-toc-fab" aria-label="打开文章导航">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button id="mobile-toc-btn" class="mobile-toc-fab" type="button" aria-label="打开文章导航">
+    <span class="mobile-toc-fab-glass" aria-hidden="true"></span>
+    <svg class="mobile-toc-fab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <line x1="8" y1="6" x2="21" y2="6"></line>
       <line x1="8" y1="12" x2="21" y2="12"></line>
       <line x1="8" y1="18" x2="21" y2="18"></line>
@@ -79,7 +164,7 @@ const { data, pubDate, headings, recentPosts } = Astro.props;
       <line x1="3" y1="12" x2="3.01" y2="12"></line>
       <line x1="3" y1="18" x2="3.01" y2="18"></line>
     </svg>
-    <span>文章导航</span>
+    <span class="mobile-toc-fab-label">文章导航</span>
   </button>
 </div>
 
@@ -141,6 +226,31 @@ const { data, pubDate, headings, recentPosts } = Astro.props;
                 <li><a href={`/posts/${encodeURIComponent(item.id)}`} class="recent-item-link" title={item.data.title}>{item.data.title}</a></li>
               ))}
             </ul>
+          </div>
+        </>
+      )}
+
+      {licEnabled && (
+        <>
+          <div class="drawer-section-divider">
+            <span class="divider-line"></span>
+            <span class="divider-node"></span>
+            <span class="divider-line"></span>
+          </div>
+          <div class="drawer-section license-box">
+            <div class="license-head">
+              <svg class="license-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"></circle>
+                <path d="M10.5 9.8a2.5 2.5 0 1 0 0 4.4"></path>
+                <path d="M15.6 9.8a2.5 2.5 0 1 0 0 4.4"></path>
+              </svg>
+              {licUrl ? (
+                <a href={licUrl} target="_blank" rel="license noopener noreferrer" class="license-code-link">{licCode}</a>
+              ) : (
+                <span class="license-code">{licCode}</span>
+              )}
+            </div>
+            <p class="license-desc">{licDesc}</p>
           </div>
         </>
       )}

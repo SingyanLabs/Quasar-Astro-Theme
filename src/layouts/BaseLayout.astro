@@ -1,6 +1,6 @@
 ---
 import { ClientRouter } from 'astro:transitions';
-import { SITE_CONFIG } from '../config.ts';
+import { SEO_CONFIG, SITE_CONFIG } from '../config.ts';
 import ThemeSync from '../components/static/head/ThemeSync.astro';
 import ThemePerfInit from '../components/static/head/ThemePerfInit.astro';
 import LazyLoad from '../components/static/LazyLoad.astro';
@@ -8,6 +8,9 @@ import Navbar from '../islands/navbar/Navbar.astro';
 import Lightbox from '../islands/lightbox/Lightbox.astro';
 import ExternalLinkGuard from '../islands/external-guard/ExternalLinkGuard.astro';
 import ContextMenu from '../islands/context-menu/ContextMenu.astro';
+import CookieNotice from '../islands/cookie-notice/CookieNotice.astro';
+import WebMcpBridge from '../islands/webmcp/WebMcpBridge.astro';
+import { getQuasarFeatures } from '../lib/runtime/features';
 
 interface Props {
   title?: string;
@@ -74,20 +77,106 @@ const defaultSchema: Record<string, unknown> =
         description: pureDescription,
         url: siteOrigin,
         inLanguage: 'zh-CN',
-        author: { '@type': 'Person', name: SITE_CONFIG.logo || 'Quasar' },
+        author: { '@type': 'Person', name: SITE_CONFIG.logo || 'Quasar', url: siteOrigin },
       };
 
-const structuredData = JSON.stringify(jsonLd || defaultSchema);
+const structuredData = JSON.stringify(jsonLd || defaultSchema)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/&/g, '\\u0026')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
 const latinFontsHref =
   'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..900&family=Plus+Jakarta+Sans:wght@300;700;900&display=swap';
 const cjkFontsHref =
   'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap';
 ---
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html
+  lang="zh-CN"
+  data-albums-enabled={getQuasarFeatures().enableAlbums ? 'true' : 'false'}
+  data-earth-enabled={getQuasarFeatures().enableDynamicEarth ? 'true' : 'false'}
+  data-earth-telemetry={getQuasarFeatures().enableEarthTelemetry ? 'true' : 'false'}
+>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script is:inline>
+      (function () {
+        var path = window.location.pathname || '';
+        if (path.indexOf('/classic') === 0) return;
+
+        // 用户显式选择星河版（?modern=1）后，本会话不再重复引导至经典版
+        var forceModern = false;
+        if (window.location.search && window.location.search.indexOf('modern=1') !== -1) {
+          forceModern = true;
+          try { sessionStorage.setItem('quasar_force_modern', '1'); } catch (e) {}
+        } else {
+          try { forceModern = sessionStorage.getItem('quasar_force_modern') === '1'; } catch (e) {}
+        }
+        if (forceModern) return;
+
+        var ua = navigator.userAgent || '';
+        // 放行搜索引擎爬虫与性能检测工具，避免影响 SEO 索引
+        if (/bot|crawler|spider|googlebot|bingbot|baiduspider|yandex|duckduckbot|slurp|facebookexternalhit|twitterbot|telegrambot|lighthouse|pagespeed|chrome-lighthouse/i.test(ua)) {
+          return;
+        }
+
+        function getVer(re) {
+          var m = re.exec(ua);
+          return m && m[1] ? parseFloat(m[1].replace('_', '.')) : 0;
+        }
+
+        var isLegacy = false;
+
+        // 1. 内核/版本号精准门槛（星河版完整特性最低要求：Chrome/Edge 88+, Safari/iOS 15+, Firefox 103+, Opera 74+, Samsung 15+）
+        if (!!document.documentMode || /MSIE\s+\d|Trident\/\d/i.test(ua)) {
+          isLegacy = true; // IE 6-11
+        } else if (/\bEdge\/\d+/i.test(ua) && !/\bEdg\//i.test(ua)) {
+          isLegacy = true; // 旧版 EdgeHTML (12-18)
+        } else if (/PaleMoon|Goanna|SeaMonkey|K-Meleon/i.test(ua)) {
+          isLegacy = true; // 小众老旧 Gecko/Goanna 分支
+        } else {
+          var edg = getVer(/\bEdg(?:A|iOS)?\/(\d+(?:\.\d+)?)/i);
+          var opr = getVer(/\bOPR\/(\d+(?:\.\d+)?)/i);
+          var samsung = getVer(/\bSamsungBrowser\/(\d+(?:\.\d+)?)/i);
+          var ff = getVer(/\bFirefox\/(\d+(?:\.\d+)?)/i);
+          var chrome = getVer(/\b(?:Chrome|Chromium)\/(\d+(?:\.\d+)?)/i);
+          var iosVer = /iP(?:hone|ad|od)/i.test(ua) ? getVer(/OS\s+(\d+_\d+)/i) : 0;
+          var safariVer = (/Safari\//i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(ua))
+            ? getVer(/Version\/(\d+(?:\.\d+)?)/i)
+            : 0;
+
+          if (iosVer && iosVer < 15) isLegacy = true;
+          else if (safariVer && safariVer < 15) isLegacy = true;
+          else if (edg && !/EdgiOS/i.test(ua) && edg < 88) isLegacy = true;
+          else if (opr && opr < 74) isLegacy = true;
+          else if (samsung && samsung < 15) isLegacy = true;
+          else if (ff && ff < 103) isLegacy = true;
+          else if (chrome && chrome < 88) isLegacy = true;
+        }
+
+        // 2. 兜底特性检测（覆盖所有国产套壳、小众浏览器及 UA 伪装）
+        if (!isLegacy) {
+          var hasModernJS =
+            typeof window.Promise === 'function' &&
+            typeof window.fetch === 'function' &&
+            typeof window.IntersectionObserver === 'function' &&
+            typeof window.AbortController === 'function';
+          var hasModernCSS =
+            typeof window.CSS !== 'undefined' &&
+            typeof window.CSS.supports === 'function' &&
+            window.CSS.supports('aspect-ratio', '1 / 1') &&
+            window.CSS.supports('width', 'clamp(1px, 2vw, 3px)') &&
+            (window.CSS.supports('backdrop-filter', 'blur(1px)') || window.CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+          if (!hasModernJS || !hasModernCSS) isLegacy = true;
+        }
+
+        if (isLegacy) {
+          window.location.replace('/classic');
+        }
+      })();
+    </script>
 
     <ThemeSync />
     <ThemePerfInit />
@@ -96,13 +185,20 @@ const cjkFontsHref =
     <meta name="theme-color" content="#030303" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {(SEO_CONFIG?.metaTags || [])
+      .filter((t: any) => t && typeof t.name === 'string' && t.name.trim() && typeof t.content === 'string' && t.content.trim())
+      .map((t: any) => (
+        <meta name={t.name.trim()} content={t.content.trim()} />
+      ))}
 
     <link rel="canonical" href={canonicalURL} />
     <link rel="alternate" type="application/rss+xml" title={SITE_CONFIG.title} href="/rss.xml" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="any" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/pwa-192.png" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/pwa-192.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -130,12 +226,7 @@ const cjkFontsHref =
     <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href={latinFontsHref}
-      media="print"
-      onload="this.media='all'"
-    />
+    <link rel="stylesheet" href={latinFontsHref} />
     <script is:inline define:vars={{ cjkFontsHref }}>
       (() => {
         if (window.__quasarCjkFontLoaded) return;
@@ -160,6 +251,18 @@ const cjkFontsHref =
       <link rel="stylesheet" href={cjkFontsHref} />
     </noscript>
 
+    <script is:inline>
+      if (!window.__quasarCfImgFallbackBound) {
+        window.__quasarCfImgFallbackBound = true;
+        document.addEventListener('error', (e) => {
+          const img = e.target;
+          if (img && img.tagName === 'IMG' && img.src && img.src.includes('/cdn-cgi/image/') && !img.dataset.cfImgFallback) {
+            img.dataset.cfImgFallback = '1';
+            img.src = img.src.replace(/\/cdn-cgi\/image\/[^/]+\//, '/');
+          }
+        }, true);
+      }
+    </script>
     <ClientRouter />
     <script src="../core/island-scheduler.js"></script>
     <slot name="head" />
@@ -177,6 +280,8 @@ const cjkFontsHref =
     <Lightbox />
     <ExternalLinkGuard />
     <ContextMenu />
+    <CookieNotice />
+    <WebMcpBridge />
   </body>
 </html>
 
@@ -191,7 +296,7 @@ const cjkFontsHref =
     overflow-x: hidden;
   }
   body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-  html.light-mode body { background-color: #f5f5f7 !important; color: #1d1d1f !important; }
+  html.light-mode, html.light-mode body { background-color: #f5f5f7 !important; color: #1d1d1f !important; }
 
   .skip-to-content {
     position: fixed;
@@ -255,29 +360,19 @@ const cjkFontsHref =
   html.perf-degraded .glass-widget { background: rgba(5, 5, 7, 0.92) !important; }
   html.perf-degraded.light-mode .glass-widget { background: rgba(255, 255, 255, 0.92) !important; }
 
-  /* 全局页面切换电影级柔焦缓动过渡（导航栏保持静止不闪烁） */
+  /* 全局页面切换极简轻柔淡入淡出过渡（零模糊、微位移、导航栏保持静止） */
   @keyframes quasarPageOut {
-    from {
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
-      filter: blur(0px);
-    }
-    to {
-      opacity: 0;
-      transform: translate3d(0, -6px, 0) scale(0.992);
-      filter: blur(3px);
-    }
+    from { opacity: 1; }
+    to { opacity: 0; }
   }
   @keyframes quasarPageIn {
     from {
       opacity: 0;
-      transform: translate3d(0, 10px, 0) scale(0.994);
-      filter: blur(4px);
+      transform: translate3d(0, 3px, 0);
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
-      filter: blur(0px);
+      transform: translate3d(0, 0, 0);
     }
   }
   html.is-vt-transitioning .quasar-navbar {
@@ -304,20 +399,21 @@ const cjkFontsHref =
   }
   ::view-transition-group(quasar-page) {
     z-index: 1;
+    animation: none !important;
   }
   ::view-transition-old(quasar-page) {
-    animation: quasarPageOut 0.24s cubic-bezier(0.32, 0, 0.67, 0) both;
+    animation: quasarPageOut 0.16s cubic-bezier(0.4, 0, 1, 1) both;
   }
   ::view-transition-new(quasar-page) {
-    animation: quasarPageIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: quasarPageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   @keyframes quasarPageOutLite {
-    from { opacity: 1; transform: translate3d(0, 0, 0); }
-    to { opacity: 0; transform: translate3d(0, -4px, 0); }
+    from { opacity: 1; }
+    to { opacity: 0; }
   }
   @keyframes quasarPageInLite {
-    from { opacity: 0; transform: translate3d(0, 6px, 0); }
-    to { opacity: 1; transform: translate3d(0, 0, 0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   html.perf-degraded::view-transition-old(quasar-page) {
     animation: quasarPageOutLite 0.18s cubic-bezier(0.32, 0, 0.67, 0) both !important;
@@ -345,24 +441,66 @@ const cjkFontsHref =
 
   .note-item { contain: layout paint; content-visibility: auto; contain-intrinsic-size: 0 80px; }
 
+  /* Firefox (Gecko / WebRender) 专属 GPU 减负：100% 保留毛玻璃与全部动效，大幅降低高半径 backdrop-filter 与重绘开销 */
   @supports (-moz-appearance: none) {
     html { -moz-osx-font-smoothing: grayscale; }
-    .liquid-glass-bg, .glass-widget { will-change: transform; transform: translateZ(0); }
-    .note-item { will-change: auto !important; }
+    .notes-starry-backdrop {
+      transform: translateZ(0);
+      backface-visibility: hidden;
+    }
+    .liquid-glass-bg, .glass-widget, .dock-blur-bg, .dock-popover-menu, .mobile-toc-fab-glass {
+      -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+      backdrop-filter: blur(12px) saturate(145%) !important;
+      will-change: transform;
+      transform: translateZ(0);
+    }
+    .unified-glass-card, .pillar-glass-block, .bento-card, .bento-mid-row-inner,
+    .mosaic-drag-card, .tech-twin-card, .social-glass-card, .wechat-reward-card {
+      -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+      backdrop-filter: blur(10px) saturate(135%) !important;
+      contain: layout style;
+    }
+    .masonry-item-card, .post-card, .detail-card, .note-item {
+      contain: layout style;
+      will-change: auto !important;
+    }
+    .music-bg-fluid {
+      filter: blur(46px) saturate(135%) !important;
+      contain: strict;
+    }
   }
 
-  /* 全站统一超细悬浮胶囊滚动条（兼容 Chromium / Safari / Firefox） */
+  /* 开屏 Intro 期间彻底隐藏滚动条并锁定滚动 */
+  html.is-intro-active,
+  html.is-intro-active body {
+    overflow: hidden !important;
+    scrollbar-width: none !important;
+  }
+  html.is-intro-active::-webkit-scrollbar,
+  html.is-intro-active body::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+    display: none !important;
+  }
+
+  /* 沉浸式自动隐身悬浮胶囊滚动条：静止完全透明无存在感，仅在滚动或悬停时轻柔浮现 */
   html {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    scrollbar-color: transparent transparent;
+  }
+  html.is-scrolling {
+    scrollbar-color: rgba(255, 255, 255, 0.26) transparent;
   }
   html.light-mode {
-    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    scrollbar-color: transparent transparent;
+  }
+  html.light-mode.is-scrolling {
+    scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
   }
 
   ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+    width: 5px;
+    height: 5px;
   }
   ::-webkit-scrollbar-button {
     display: none;
@@ -370,35 +508,46 @@ const cjkFontsHref =
     height: 0;
   }
   ::-webkit-scrollbar-track {
-    background: transparent;
+    background: #030303;
+  }
+  html.light-mode ::-webkit-scrollbar-track {
+    background: #f5f5f7;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.18);
+    background-color: transparent;
+    border: 1px solid transparent;
+    background-clip: content-box;
     border-radius: 999px;
-    transition: background-color 0.25s ease;
+    transition: background-color 0.35s ease;
   }
   html.is-scrolling ::-webkit-scrollbar-thumb,
   body.is-scrolling ::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.36);
+    background-color: rgba(255, 255, 255, 0.28);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--themeColor, #015EFB);
+    background-color: rgba(255, 255, 255, 0.52);
   }
   ::-webkit-scrollbar-thumb:active {
-    background-color: rgba(255, 255, 255, 0.85);
+    background-color: var(--themeColor, #015EFB);
   }
   ::-webkit-scrollbar-corner {
-    background: transparent;
+    background: #030303;
+  }
+  html.light-mode ::-webkit-scrollbar-corner {
+    background: #f5f5f7;
   }
 
   html.light-mode ::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.16);
+    background-color: transparent;
   }
   html.light-mode.is-scrolling ::-webkit-scrollbar-thumb,
   html.light-mode body.is-scrolling ::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0.34);
+    background-color: rgba(0, 0, 0, 0.22);
   }
   html.light-mode ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(0, 0, 0, 0.42);
+  }
+  html.light-mode ::-webkit-scrollbar-thumb:active {
     background-color: var(--themeColor, #015EFB);
   }
 
@@ -443,13 +592,17 @@ const cjkFontsHref =
       clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         requestAnimationFrame(() => {
-          document.documentElement.classList.remove('is-scrolling');
+          document.documentElement.classList.remove('is-scrolling', 'is-intro-active');
           if (document.body) document.body.classList.remove('is-scrolling');
         });
       }, 150);
     };
 
     window.addEventListener('scroll', handleScrollState, { passive: true });
+    const activeCspNonce =
+      (document.currentScript && document.currentScript.nonce) ||
+      (document.querySelector('script[nonce]') && document.querySelector('script[nonce]').nonce) ||
+      '';
     let vtResetTimer = null;
     document.addEventListener('astro:before-preparation', () => {
       clearTimeout(vtResetTimer);
@@ -461,6 +614,15 @@ const cjkFontsHref =
       document.documentElement.classList.add('is-vt-transitioning');
       if (ev && ev.newDocument) {
         ev.newDocument.documentElement.classList.add('is-vt-transitioning');
+        if (activeCspNonce) {
+          ev.newDocument.querySelectorAll('script').forEach((s) => {
+            const t = (s.getAttribute('type') || '').toLowerCase();
+            if (!t || t === 'text/javascript' || t === 'module') {
+              s.setAttribute('nonce', activeCspNonce);
+              s.nonce = activeCspNonce;
+            }
+          });
+        }
       }
       clearTimeout(vtResetTimer);
       vtResetTimer = setTimeout(() => {
@@ -527,11 +689,23 @@ const cjkFontsHref =
     window.addEventListener('online', () => showNetToast('网络已恢复连接'));
 
     if ('serviceWorker' in navigator) {
+      const notifyCacheCurrentPage = () => {
+        if (!navigator.onLine) return;
+        const ctrl = navigator.serviceWorker.controller;
+        if (ctrl) {
+          ctrl.postMessage({ type: 'CACHE_CURRENT_PAGE', url: window.location.href });
+        }
+      };
       const registerSW = () => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        navigator.serviceWorker
+          .register('/sw.js', { scope: '/' })
+          .then(() => navigator.serviceWorker.ready)
+          .then(() => notifyCacheCurrentPage())
+          .catch(() => {});
       };
       if (document.readyState === 'complete') registerSW();
       else window.addEventListener('load', registerSW, { once: true });
+      document.addEventListener('astro:page-load', notifyCacheCurrentPage);
     }
   })();
 </script>

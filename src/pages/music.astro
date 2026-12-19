@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import MusicBackground from '../islands/music/Background.astro';
 import MusicPlayerLeft from '../islands/music/PlayerLeft.astro';
@@ -29,15 +30,20 @@ const playlist = rawMusicPosts.map((post) => {
     coverUrl: fm.coverUrl || '',
   };
 });
+
+const initialSong = playlist[0] || null;
 ---
 <BaseLayout title={`Music | ${SITE_CONFIG.title}`} description={SITE_CONFIG.subtitle}>
+  {initialSong?.coverUrl && (
+    <link slot="head" rel="preload" as="image" href={initialSong.coverUrl} fetchpriority="high" />
+  )}
   <div id="playlist-data-store" data-json={JSON.stringify(playlist)} hidden aria-hidden="true"></div>
 
   <MusicBackground />
 
   <section class="music-stage" id="music-island-root" aria-label="音乐播放器">
     <div class="music-grid">
-      <MusicPlayerLeft />
+      <MusicPlayerLeft initialSong={initialSong} />
       <MusicRightPanels />
     </div>
   </section>

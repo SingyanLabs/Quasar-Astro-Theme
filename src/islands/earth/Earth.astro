@@ -1,5 +1,7 @@
 ---
 import { EARTH_CONFIG } from '../../config';
+import { getQuasarFeatures } from '../../lib/runtime/features';
+const { enableDynamicEarth, enableEarthTelemetry } = getQuasarFeatures();
 import './style.css';
 
 interface Props {
@@ -7,6 +9,7 @@ interface Props {
   starRatio?: number;
   manualTrigger?: boolean;
   mini?: boolean;
+  deferMs?: number;
 }
 
 const {
@@ -14,30 +17,44 @@ const {
   starRatio = 1,
   manualTrigger = false,
   mini = false,
+  deferMs = 0,
 } = Astro.props;
 
 const computedStars = mini
   ? 80
   : Math.max(25, Math.floor(EARTH_CONFIG.rendering.starsCount * starRatio));
 ---
-<div
-  id={id}
-  class="earth-container"
-  data-earth-island={manualTrigger ? 'manual' : 'auto'}
-  data-mini={mini ? 'true' : 'false'}
-  data-lat={EARTH_CONFIG.focusLocation.latitude}
-  data-lon={EARTH_CONFIG.focusLocation.longitude}
-  data-saturation={EARTH_CONFIG.rendering.saturation}
-  data-starcount={computedStars}
-  aria-hidden="true"
-></div>
+{enableDynamicEarth ? (
+  <div
+    id={id}
+    class="earth-container"
+    data-earth-island={manualTrigger ? 'manual' : 'auto'}
+    data-earth-telemetry={enableEarthTelemetry ? 'true' : 'false'}
+    data-mini={mini ? 'true' : 'false'}
+    data-defer-ms={deferMs > 0 ? String(deferMs) : undefined}
+    data-lat={EARTH_CONFIG.focusLocation.latitude}
+    data-lon={EARTH_CONFIG.focusLocation.longitude}
+    data-saturation={EARTH_CONFIG.rendering.saturation}
+    data-starcount={computedStars}
+    aria-hidden="true"
+  ></div>
+) : (
+  <div
+    id={id}
+    class="earth-container earth-static-disabled"
+    data-earth-island="disabled"
+    aria-hidden="true"
+  ></div>
+)}
 
 <script>
   import { registerIsland, observeOnce, scheduleIdle } from '../../core/island-scheduler.js';
 
   registerIsland('earth-island', {
     selector: '[data-earth-island="auto"]',
-    strategy: 'immediate',
+    strategy: 'visible',
+    rootMargin: '260px 0px',
+    idleTimeout: 600,
     mount({ signal }) {
       const cleanups: Array<() => void> = [];
       const containers = document.querySelectorAll<HTMLElement>('[data-earth-island="auto"]');
@@ -76,8 +93,25 @@ const computedStars = mini
               window.addEventListener('intro-reveal', trigger, { once: true, signal });
               window.addEventListener('intro-complete', trigger, { once: true, signal });
             } else {
+              const isMiniOrb = container.dataset.mini === 'true';
+              const customDefer = Number(container.dataset.deferMs || 0);
               const scheduleMount = () => {
-                const cancelIdle = scheduleIdle(loadAndMount, 1000);
+                if (customDefer > 0) {
+                  let started = false;
+                  const startOnce = () => {
+                    if (started || signal.aborted) return;
+                    started = true;
+                    loadAndMount();
+                  };
+                  window.addEventListener('pointerdown', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('pointermove', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('wheel', startOnce, { once: true, passive: true, signal });
+                  window.addEventListener('touchstart', startOnce, { once: true, passive: true, signal });
+                  const timer = window.setTimeout(startOnce, customDefer);
+                  cleanups.push(() => window.clearTimeout(timer));
+                  return;
+                }
+                const cancelIdle = scheduleIdle(loadAndMount, isMiniOrb ? 350 : 1000);
                 cleanups.push(cancelIdle);
               };
               if (document.readyState === 'complete') {

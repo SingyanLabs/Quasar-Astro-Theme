@@ -1,46 +1,51 @@
-// src/pages/api/albums.ts — Cloudflare Edge HTTP/2 & HTTP/3 相册代理、按需签名视频流解析与游标接口
+// src/pages/api/albums.ts — Cloudflare Edge HTTP/2 & HTTP/3 相册代理、KV 精简存储 + SWR 后台刷新、按需签名视频流解析与游标接口
 import type { APIRoute } from 'astro';
 import { ALBUMS_CONFIG } from '../../config';
+import {
+  ALBUM_INIT_TTL_MS,
+  ALBUM_KV_PREFIX,
+  BROWSER_UA,
+  GOOGLE_PHOTOS_MEDIA_HOST,
+  GOOGLE_PHOTOS_SHARE_URL_BASE,
+  buildCompactKvPayload,
+  decodeCursor,
+  encodeCursor,
+  extractCompactPhotos,
+  fetchInitialAlbumPage,
+  hydrateCompactPhotos,
+  mergeFreshInitialAlbumPage,
+  resolveCloudflareRuntime,
+  type AlbumPageResult,
+  type CompactAlbumKvPayload,
+  type LegacyAlbumKvPayload,
+} from '../../lib/kv-refresh';
 
 export const prerender = false; // 必须开启 SSR 动态路由
 
 const RPC_ID = 'snAcKc';
-const GOOGLE_PHOTOS_MEDIA_HOST = 'lh3.googleusercontent.com';
-const GOOGLE_PHOTOS_SHARE_URL_BASE = 'https://photos.app.goo.gl/';
-const BROWSER_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const MAX_MEDIA_BUFFER_BYTES = 15 * 1024 * 1024; // 15 MB 单图内存缓冲上限，防 OOM DoS
+const MAX_CURSOR_LEN = 4096;
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{6,180}$/;
+const ALLOWED_MEDIA_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+  'video/mp4',
+  'video/webm',
+]);
 
-type CursorPayload = {
-  albumId: string;
-  shareKey: string | null;
-  token: string;
-  fSid: string;
-  bl: string;
-  requestId: number;
-};
-
-// 原生 Web API Base64Url 编解码（100% 兼容 Cloudflare Workers Edge，无需 Node Buffer）
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
-
-function encodeBase64Url(value: string) {
-  const bytes = textEncoder.encode(value);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function isAllowedMediaContentType(raw: string | null): boolean {
+  if (!raw) return false;
+  const base = raw.split(';')[0].trim().toLowerCase();
+  return ALLOWED_MEDIA_TYPES.has(base);
 }
 
-function decodeBase64Url(value: string) {
-  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4 || 4)) % 4), '=');
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return textDecoder.decode(bytes);
+function makeTimeoutSignal(ms: number): AbortSignal | undefined {
+  return typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined;
 }
-
-const encodeCursor = (cursor: CursorPayload) => encodeBase64Url(JSON.stringify(cursor));
-const decodeCursor = (cursor: string): CursorPayload => JSON.parse(decodeBase64Url(cursor));
 
 function getEdgeCache(): Cache | null {
   try {
@@ -49,6 +54,31 @@ function getEdgeCache(): Cache | null {
   } catch {
     return null;
   }
+}
+
+function buildAlbumJsonResponse(
+  data: AlbumPageResult,
+  maxAge: number,
+  cacheStatus: string,
+  kvBinding: string
+) {
+  return new Response(
+    JSON.stringify({
+      photos: data.photos,
+      nextCursor: data.nextCursor,
+    }),
+    {
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': `public, max-age=${Math.min(maxAge, 120)}, s-maxage=${maxAge}, stale-while-revalidate=600`,
+        'cdn-cache-control': `public, max-age=${maxAge}, stale-while-revalidate=300`,
+        'vercel-cdn-cache-control': `public, s-maxage=${maxAge}, stale-while-revalidate=300`,
+        'x-albums-cache': cacheStatus,
+        'x-albums-kv': kvBinding && kvBinding !== 'none' ? 'configured' : 'none',
+        'x-content-type-options': 'nosniff',
+      },
+    }
+  );
 }
 
 // 从 Google Photos 单条视频分享页 HTML 中按需提取签名流式 MP4 地址（优先 720p itag=22 / 1080p itag=37 / 360p itag=18）
@@ -84,7 +114,8 @@ async function resolveSignedVideoUrl(
   videoId: string,
   shareKey: string | null,
   edgeCache: Cache | null,
-  origin: string
+  origin: string,
+  scheduleBg: (p: Promise<unknown>) => void
 ): Promise<string | null> {
   const cacheReq = new Request(
     `${origin}/api/albums?_vstream=${encodeURIComponent(albumId)}:${encodeURIComponent(videoId)}`,
@@ -112,6 +143,7 @@ async function resolveSignedVideoUrl(
       'accept-language': 'en-US,en;q=0.9',
     },
     redirect: 'follow',
+    signal: makeTimeoutSignal(10000),
   });
 
   if (!pageRes.ok) return null;
@@ -119,20 +151,55 @@ async function resolveSignedVideoUrl(
   const streamUrl = extractSignedVideoStreamUrl(html);
 
   if (streamUrl && edgeCache) {
-    // 签名链接缓存 20 分钟，后续 Range 分段请求零延迟命中
     const metaRes = new Response(JSON.stringify({ streamUrl }), {
       headers: {
         'content-type': 'application/json',
         'cache-control': 'public, max-age=1200',
       },
     });
-    edgeCache.put(cacheReq, metaRes).catch(() => {});
+    scheduleBg(edgeCache.put(cacheReq, metaRes));
   }
 
   return streamUrl;
 }
 
-export const GET: APIRoute = async ({ request }) => {
+// 公开代理端点基于 IP 的边缘滑动窗口限流（防止脚本高频盗刷 Worker 与上游相册配额）
+const ALBUMS_RL_WINDOW_MS = 60_000;
+const ALBUMS_RL_MAX_REQUESTS = 1200; // 单 IP 每分钟最高 1200 次请求，充分满足千张级瀑布流相册连续浏览
+const albumsIpRateMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkAlbumsRateLimit(request: Request): { allowed: boolean; retryAfterSec: number } {
+  const ip =
+    request.headers.get('cf-connecting-ip')?.trim() ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'local';
+  const now = Date.now();
+  const entry = albumsIpRateMap.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    if (albumsIpRateMap.size > 1000) albumsIpRateMap.clear();
+    albumsIpRateMap.set(ip, { count: 1, resetAt: now + ALBUMS_RL_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= ALBUMS_RL_MAX_REQUESTS) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export const GET: APIRoute = async ({ request, locals }) => {
+  const rl = checkAlbumsRateLimit(request);
+  if (!rl.allowed) {
+    return new Response('Too Many Requests', {
+      status: 429,
+      headers: { 'retry-after': String(rl.retryAfterSec), 'cache-control': 'no-store' },
+    });
+  }
+  // 阻断第三方站点跨站盗链代理（防带宽与 Worker 配额盗刷；本站同源与直接打开均正常放行）
+  if ((request.headers.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
+    return new Response('Forbidden cross-site proxy request', { status: 403 });
+  }
+
   const url = new URL(request.url);
   const mediaUrl = url.searchParams.get('mediaUrl');
   const videoId = url.searchParams.get('videoId');
@@ -140,13 +207,39 @@ export const GET: APIRoute = async ({ request }) => {
   const shareKeyParam = url.searchParams.get('key');
   const fallbackParam = url.searchParams.get('fallback');
   const cursor = url.searchParams.get('cursor');
-  const loadedCount = Number.parseInt(url.searchParams.get('loadedCount') || '0', 10);
-  const shareId = url.searchParams.get('shareId') || ALBUMS_CONFIG.googleSharedId;
+  const loadedCount = Math.max(0, Math.min(5000, Number.parseInt(url.searchParams.get('loadedCount') || '0', 10) || 0));
+
+  // 严格锁死 shareId 为站点配置项，防止任意外部相册代理与 KV 写放大攻击
+  const requestedShareId = url.searchParams.get('shareId');
+  const configuredShareId = ALBUMS_CONFIG.googleSharedId || '';
+  if (requestedShareId && requestedShareId !== configuredShareId) {
+    return new Response('Forbidden shareId', { status: 403 });
+  }
+  const shareId = configuredShareId;
   const shareUrl = `${GOOGLE_PHOTOS_SHARE_URL_BASE}${shareId}`;
   const edgeCache = getEdgeCache();
+  const { kv, kvBinding, waitUntil } = await resolveCloudflareRuntime(locals, [
+    'ALBUMS_KV',
+    'EARTH_TELEMETRY_KV',
+    'SESSION',
+  ]);
+
+  const scheduleBg = (promise: Promise<unknown>) => {
+    const safePromise = promise.catch(() => {});
+    if (waitUntil) {
+      waitUntil(safePromise);
+    }
+  };
 
   // 0. 按需解析 Google Photos 签名流媒体视频 + Range 分段流式透传（解决 IP 绑定与大文件慢起播，失败自动兜底 =dv）
   if (videoId && albumIdParam) {
+    if (
+      !SAFE_ID_RE.test(videoId) ||
+      !SAFE_ID_RE.test(albumIdParam) ||
+      (shareKeyParam && !SAFE_ID_RE.test(shareKeyParam))
+    ) {
+      return new Response('Invalid video parameters', { status: 400 });
+    }
     const safeFallback = (() => {
       if (!fallbackParam) return null;
       try {
@@ -163,7 +256,8 @@ export const GET: APIRoute = async ({ request }) => {
         videoId,
         shareKeyParam,
         edgeCache,
-        url.origin
+        url.origin,
+        scheduleBg
       );
 
       if (signedStreamUrl) {
@@ -177,14 +271,20 @@ export const GET: APIRoute = async ({ request }) => {
         const videoRes = await fetch(signedStreamUrl, {
           headers: upstreamHeaders,
           redirect: 'follow',
+          signal: makeTimeoutSignal(15000),
         });
 
         if (videoRes.ok || videoRes.status === 206) {
+          const vType = videoRes.headers.get('content-type') || 'video/mp4';
+          if (!vType.toLowerCase().startsWith('video/')) {
+            return new Response('Unsupported upstream video type', { status: 415 });
+          }
           const outHeaders = new Headers({
-            'content-type': videoRes.headers.get('content-type') || 'video/mp4',
+            'content-type': vType,
             'accept-ranges': videoRes.headers.get('accept-ranges') || 'bytes',
             'cache-control': 'public, max-age=1800',
             'x-content-type-options': 'nosniff',
+            'content-security-policy': "default-src 'none'; sandbox",
           });
           for (const h of ['content-range', 'content-length']) {
             const v = videoRes.headers.get(h);
@@ -198,7 +298,6 @@ export const GET: APIRoute = async ({ request }) => {
       }
     } catch {}
 
-    // 签名流解析失败或上游拒绝时，立即 302 回退至稳定直连 =dv
     if (safeFallback) {
       return Response.redirect(safeFallback, 302);
     }
@@ -243,13 +342,23 @@ export const GET: APIRoute = async ({ request }) => {
         return new Response('Failed to fetch Google Photos media', { status: response.status });
       }
 
-      const contentType = response.headers.get('content-type') || 'image/webp';
+      const contentType = response.headers.get('content-type') || '';
+      if (!isAllowedMediaContentType(contentType)) {
+        return new Response('Unsupported media content type', { status: 415 });
+      }
+      const upstreamLen = Number(response.headers.get('content-length') || '0');
+      const isVideoStream = contentType.toLowerCase().startsWith('video/') || Boolean(forwardedRange);
+      if (!isVideoStream && upstreamLen > MAX_MEDIA_BUFFER_BYTES) {
+        return new Response('Media payload too large', { status: 413 });
+      }
+
       const responseHeaders = new Headers({
         'content-type': contentType,
         'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable',
         'cdn-cache-control': 'public, s-maxage=31536000, immutable',
         'vercel-cdn-cache-control': 'public, s-maxage=31536000, immutable',
         'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; sandbox",
       });
 
       const safePassthrough = ['accept-ranges', 'content-range', 'etag', 'last-modified'];
@@ -258,11 +367,12 @@ export const GET: APIRoute = async ({ request }) => {
         if (val) responseHeaders.set(name, val);
       }
 
-      // 图片响应缓冲为 ArrayBuffer 并附带精确 content-length，避免 Vercel/Node Serverless 透传 undici 流时出现 Pending 挂起
-      const isVideoStream = contentType.startsWith('video/') || Boolean(forwardedRange);
       let outBody: BodyInit | null = response.body;
       if (!isVideoStream) {
         const buf = await response.arrayBuffer();
+        if (buf.byteLength > MAX_MEDIA_BUFFER_BYTES) {
+          return new Response('Media payload too large', { status: 413 });
+        }
         responseHeaders.set('content-length', String(buf.byteLength));
         outBody = buf;
       }
@@ -273,7 +383,7 @@ export const GET: APIRoute = async ({ request }) => {
       });
 
       if (edgeCache && cacheKey && response.status === 200) {
-        edgeCache.put(cacheKey, outResponse.clone()).catch(() => {});
+        scheduleBg(edgeCache.put(cacheKey, outResponse.clone()));
       }
 
       return outResponse;
@@ -282,7 +392,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
   }
 
-  // 2. Cursor 游标相册数据抓取（Edge Cache + SWR）
+  // 2. Cursor 游标相册数据抓取（Edge Cache + Cloudflare KV 精简全球缓存 + waitUntil SWR）
   if (!cursor && !shareId) {
     return new Response(
       JSON.stringify({ photos: [], nextCursor: null, unconfigured: true }),
@@ -296,17 +406,97 @@ export const GET: APIRoute = async ({ request }) => {
     );
   }
 
+  const jsonCacheKey = new Request(url.toString(), { method: 'GET' });
+  const kvKey = !cursor && shareId ? `${ALBUM_KV_PREFIX}${shareId}` : null;
+
   try {
-    const jsonCacheKey = new Request(url.toString(), { method: 'GET' });
+    // 2a. 先查单节点 Edge Cache（< 1ms）
     if (edgeCache) {
       const cachedJson = await edgeCache.match(jsonCacheKey);
       if (cachedJson) return cachedJson;
     }
 
-    let nextCursorToken: string | null = null;
-    let parsedPhotos: any[] = [];
+    // 2b. 相册首屏：优先读 Cloudflare KV 精简缓存并在内存瞬时展开 URL（超 15 分钟后台静默刷新）
+    if (kv && kvKey) {
+      try {
+        const cachedRaw = (await kv.get(kvKey, 'json')) as CompactAlbumKvPayload | LegacyAlbumKvPayload | null;
+        let cachedPage: AlbumPageResult | null = null;
+        let isStale = false;
 
+        if (
+          cachedRaw &&
+          (cachedRaw as CompactAlbumKvPayload).v === 2 &&
+          Array.isArray((cachedRaw as CompactAlbumKvPayload).p) &&
+          (cachedRaw as CompactAlbumKvPayload).p.length > 0
+        ) {
+          const compact = cachedRaw as CompactAlbumKvPayload;
+          cachedPage = {
+            photos: hydrateCompactPhotos(compact.p, 0, compact.a, compact.k),
+            nextCursor: compact.c ?? null,
+          };
+          isStale = Date.now() - Number(compact.u || 0) > ALBUM_INIT_TTL_MS;
+        } else if (
+          cachedRaw &&
+          Array.isArray((cachedRaw as LegacyAlbumKvPayload).photos) &&
+          (cachedRaw as LegacyAlbumKvPayload).photos.length > 0
+        ) {
+          const legacy = cachedRaw as LegacyAlbumKvPayload;
+          cachedPage = {
+            photos: legacy.photos,
+            nextCursor: legacy.nextCursor ?? null,
+          };
+          isStale = true;
+        }
+
+        if (cachedPage) {
+          const res = buildAlbumJsonResponse(
+            cachedPage,
+            300,
+            isStale ? 'KV-STALE-REVALIDATING' : 'KV-HIT',
+            kvBinding
+          );
+
+          if (edgeCache && !isStale) {
+            scheduleBg(edgeCache.put(jsonCacheKey, res.clone()));
+          }
+
+          if (isStale) {
+            const existingCompact =
+              cachedRaw && (cachedRaw as CompactAlbumKvPayload).v === 2
+                ? (cachedRaw as CompactAlbumKvPayload)
+                : null;
+            scheduleBg(
+              fetchInitialAlbumPage(shareUrl).then(async (fresh) => {
+                if (fresh.compactPhotos.length > 0) {
+                  const merged = mergeFreshInitialAlbumPage(existingCompact, fresh);
+                  await kv.put(kvKey, JSON.stringify(merged));
+                  if (edgeCache) {
+                    const mergedPage: AlbumPageResult = {
+                      photos: hydrateCompactPhotos(merged.p, 0, merged.a, merged.k),
+                      nextCursor: merged.c ?? null,
+                    };
+                    const freshRes = buildAlbumJsonResponse(mergedPage, 300, 'KV-HIT', kvBinding);
+                    await edgeCache.put(jsonCacheKey, freshRes);
+                  }
+                }
+              })
+            );
+          }
+
+          return res;
+        }
+      } catch {}
+    }
+
+    // 2c. 游标翻页或 KV 冷启动直连抓取
+    let result: AlbumPageResult;
     if (cursor) {
+      if (cursor.length > MAX_CURSOR_LEN) {
+        return new Response(JSON.stringify({ error: 'Invalid cursor' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        });
+      }
       const cursorPayload = decodeCursor(cursor);
 
       const endpoint = new URL('https://photos.google.com/_/PhotosUi/data/batchexecute');
@@ -337,120 +527,56 @@ export const GET: APIRoute = async ({ request }) => {
           'user-agent': BROWSER_UA,
         },
         body,
+        signal: makeTimeoutSignal(10000),
       });
 
       const text = await response.text();
       const pageData = parseBatchExecuteResponse(text);
 
-      parsedPhotos = toPhotoItems(pageData[1], loadedCount, cursorPayload.albumId, cursorPayload.shareKey);
+      const parsedPhotos = hydrateCompactPhotos(
+        extractCompactPhotos(pageData[1]),
+        loadedCount,
+        cursorPayload.albumId,
+        cursorPayload.shareKey
+      );
       const nextToken = pageData[2] || '';
 
-      nextCursorToken = nextToken
+      const nextCursorToken = nextToken
         ? encodeCursor({
             ...cursorPayload,
             token: nextToken,
             requestId: cursorPayload.requestId + 100000,
           })
         : null;
+
+      result = { photos: parsedPhotos, nextCursor: nextCursorToken };
     } else {
-      const response = await fetch(shareUrl, {
-        headers: {
-          'user-agent': BROWSER_UA,
-          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          'accept-language': 'en-US,en;q=0.9',
-          cookie: 'SOCS=CAESHAgBEhJnd3NfMjAyNDA4MTUtMF9SQzEaAmVuIAEaBgiA_LyaBg',
-        },
-        redirect: 'follow',
-      });
+      const initResult = await fetchInitialAlbumPage(shareUrl);
+      result = { photos: initResult.photos, nextCursor: initResult.nextCursor };
 
-      const html = await response.text();
-      const resolvedUrl = response.url;
-
-      const initData = parseInitDataAsync(html);
-      const globalData = parseGlobalData(html);
-      const albumId = initData[3]?.[0];
-
-      if (typeof albumId !== 'string') throw new Error('Could not find album id');
-
-      const albumShareKey = initData[3]?.[19];
-      const shareKey =
-        typeof albumShareKey === 'string' && albumShareKey
-          ? albumShareKey
-          : new URL(resolvedUrl).searchParams.get('key');
-
-      parsedPhotos = toPhotoItems(initData[1], 0, albumId, shareKey);
-      const nextToken = initData[2] || '';
-
-      nextCursorToken = nextToken
-        ? encodeCursor({
-            albumId,
-            shareKey,
-            token: nextToken,
-            fSid: globalData.FdrFJe,
-            bl: globalData.cfb2h,
-            requestId: 100000,
-          })
-        : null;
+      if (kv && kvKey && typeof kv.put === 'function' && initResult.compactPhotos.length > 0) {
+        try {
+          await kv.put(kvKey, JSON.stringify(buildCompactKvPayload(initResult)));
+        } catch {}
+      }
     }
 
-    const maxAge = cursor ? 3600 : 300;
-    const jsonRes = new Response(
-      JSON.stringify({
-        photos: parsedPhotos,
-        nextCursor: nextCursorToken,
-      }),
-      {
-        headers: {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=86400`,
-          'cdn-cache-control': `public, max-age=${maxAge}, stale-while-revalidate=86400`,
-          'vercel-cdn-cache-control': `public, s-maxage=${maxAge}, stale-while-revalidate=86400`,
-        },
-      }
-    );
+    const maxAge = cursor ? 3600 : 60;
+    const cacheStatus = cursor ? 'EDGE-MISS' : kv ? 'KV-MISS' : 'DIRECT';
+    const jsonRes = buildAlbumJsonResponse(result, maxAge, cacheStatus, kvBinding);
 
     if (edgeCache) {
-      edgeCache.put(jsonCacheKey, jsonRes.clone()).catch(() => {});
+      scheduleBg(edgeCache.put(jsonCacheKey, jsonRes.clone()));
     }
 
     return jsonRes;
-  } catch (error: any) {
+  } catch {
     return new Response(
-      JSON.stringify({ error: '获取相册失败', message: error?.message || 'Unknown error' }),
-      { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' } }
+      JSON.stringify({ error: '获取相册失败' }),
+      { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' } }
     );
   }
 };
-
-function parseInitDataAsync(html: string) {
-  const callbackScriptPattern = /<script class="(ds:\d+)"[^>]*>(AF_initDataCallback\(\{[\s\S]*?\}\);)<\/script>/g;
-  let match;
-  while ((match = callbackScriptPattern.exec(html))) {
-    const callbackScript = match[2];
-    const dataIndex = callbackScript.indexOf('data:');
-    const sideChannelIndex = callbackScript.lastIndexOf(', sideChannel:');
-    const callbackEndIndex = callbackScript.lastIndexOf('});');
-    const dataEndIndex =
-      sideChannelIndex > dataIndex
-        ? sideChannelIndex
-        : callbackEndIndex > dataIndex
-          ? callbackEndIndex
-          : -1;
-
-    if (dataIndex !== -1 && dataEndIndex !== -1 && dataEndIndex > dataIndex) {
-      const rawData = callbackScript.slice(dataIndex + 5, dataEndIndex).trim().replace(/,\s*$/, '');
-      const data = JSON.parse(rawData);
-      if (Array.isArray(data?.[1]) && Array.isArray(data?.[3])) return data;
-    }
-  }
-  throw new Error('Could not find initData');
-}
-
-function parseGlobalData(html: string) {
-  const match = html.match(/window\.WIZ_global_data = (\{.*?\});<\/script>/s);
-  if (!match) throw new Error('Could not find global data');
-  return JSON.parse(match[1]);
-}
 
 function parseBatchExecuteResponse(text: string) {
   const lines = text
@@ -466,71 +592,4 @@ function parseBatchExecuteResponse(text: string) {
     } catch {}
   }
   throw new Error('Could not parse page response');
-}
-
-function localGooglePhotosMediaUrl(mediaUrl: string) {
-  return `/api/albums?mediaUrl=${encodeURIComponent(mediaUrl)}`;
-}
-
-function toPhotoItems(items: any[], startIndex = 0, albumId = '', shareKey: string | null = null) {
-  if (!Array.isArray(items)) return [];
-
-  return items
-    .map((item, itemIndex) => {
-      const media = item[1];
-      const metadata = item[9];
-      const videoMetadata = metadata?.['76647426'];
-      const baseUrl = media?.[0];
-      const width = typeof media?.[1] === 'number' ? media[1] : null;
-      const height = typeof media?.[2] === 'number' ? media[2] : null;
-      const takenMs = typeof item[2] === 'number' ? item[2] : null;
-      const durationMs = typeof videoMetadata?.[0] === 'number' ? videoMetadata[0] : null;
-      const mediaType = durationMs ? 'video' : 'photo';
-
-      if (
-        typeof item[0] !== 'string' ||
-        typeof baseUrl !== 'string' ||
-        !baseUrl.startsWith('https://lh3.googleusercontent.com/')
-      ) {
-        return null;
-      }
-
-      const proxyUrl = (params: string) => localGooglePhotosMediaUrl(`${baseUrl}=${params}`);
-      const directUrl = (params: string) => `${baseUrl}=${params}`;
-      const dvFallback = directUrl('dv');
-
-      const signedVideoEndpoint =
-        mediaType === 'video' && albumId
-          ? `/api/albums?videoId=${encodeURIComponent(item[0])}&albumId=${encodeURIComponent(albumId)}${
-              shareKey ? `&key=${encodeURIComponent(shareKey)}` : ''
-            }&fallback=${encodeURIComponent(dvFallback)}`
-          : dvFallback;
-
-      return {
-        index: startIndex + itemIndex + 1,
-        id: item[0],
-        mediaType,
-        baseUrl,
-        width,
-        height,
-        takenAt: takenMs ? new Date(takenMs).toISOString() : null,
-        durationMs,
-        thumbUrl: proxyUrl('w480-rw-no'),
-        fallbackThumbUrl: proxyUrl('w400-no'),
-
-        displayUrl: directUrl('w1600-no'),
-        fallbackDisplayUrl: directUrl('w1200-no'),
-        previewUrl: directUrl('w1024-no'),
-        fallbackPreviewUrl: directUrl('w800-no'),
-        originalLikeUrl:
-          mediaType === 'photo' && width && height
-            ? directUrl(`w${width}-h${height}-no`)
-            : directUrl('w2400-no'),
-        fallbackOriginalLikeUrl: directUrl('w1600-no'),
-        // 视频优先走按需签名流解析（720p/1080p/360p Fast-Start + Range 透传），异常自动回退 =dv
-        videoUrl: mediaType === 'video' ? signedVideoEndpoint : null,
-        fallbackVideoUrl: mediaType === 'video' ? dvFallback : null,
-      };
-    })
-    .filter(Boolean);
 }

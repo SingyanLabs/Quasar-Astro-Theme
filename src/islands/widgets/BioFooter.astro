@@ -7,6 +7,9 @@ import { SITE_CONFIG } from '../../config.ts';
   </p>
   <h2 class="bio-title" id="bio-title-el">{SITE_CONFIG.bioTitle}</h2>
   <p class="bio-desc" id="bio-desc-el">{SITE_CONFIG.bioDesc}</p>
+  <p class="bio-legal">
+    <a href="/privacy" class="bio-privacy-link" rel="privacy-policy">隐私政策 · Privacy &amp; Cookie Policy</a>
+  </p>
 </footer>
 
 <style>
@@ -17,7 +20,12 @@ import { SITE_CONFIG } from '../../config.ts';
   .bio-desc { font-size: 0.95rem; color: #777777; line-height: 1.6; word-break: break-word; }
   :global(.char-span) { display: inline-block; white-space: pre; will-change: transform, opacity, filter; }
   :global(html.light-mode) .bio-tagline, :global(html.light-mode) .bio-desc { color: #86868b !important; }
+  .bio-legal { margin-top: 10px; pointer-events: auto; }
+  .bio-privacy-link { font-size: 0.72rem; color: rgba(255, 255, 255, 0.42); text-decoration: none; letter-spacing: 0.03em; transition: color 0.2s ease; }
+  .bio-privacy-link:hover { color: rgba(255, 255, 255, 0.88); text-decoration: underline; text-underline-offset: 3px; }
   :global(html.light-mode) .bio-title { color: #1d1d1f !important; }
+  :global(html.light-mode) .bio-privacy-link { color: rgba(0, 0, 0, 0.45); }
+  :global(html.light-mode) .bio-privacy-link:hover { color: #1d1d1f; }
 
   @media (max-width: 768px) {
     .footer-caption { left: 6%; right: 6%; max-width: 100%; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }

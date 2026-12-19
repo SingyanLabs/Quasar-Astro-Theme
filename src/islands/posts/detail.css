@@ -11,7 +11,7 @@ html, body { overflow-x: clip !important; }
   display: flex; 
   justify-content: center; 
 }
-.post-detail-container { width: 92%; max-width: 102rem; display: grid; grid-template-columns: 18.5rem 1fr; gap: 3.5rem; }
+.post-detail-container { width: 92%; max-width: 102rem; display: grid; grid-template-columns: 18.5rem minmax(0, 1fr); gap: 3.5rem; }
 
 /* 左侧状态栏 */
 .left-sidebar { width: 100%; min-width: 0; position: sticky; top: 5.5rem; max-height: calc(100vh - 6.5rem); overflow-y: auto; padding-right: 0.25rem; opacity: 0.82; transition: opacity 0.3s ease; }
@@ -48,38 +48,308 @@ html, body { overflow-x: clip !important; }
 .recent-item-link { color: #6e6e73; text-decoration: none; font-size: 0.8rem; display: block; white-space: nowrap; overflow: hidden; padding-right: 0.75rem; -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%); transition: color 0.2s ease; }
 .recent-item-link:hover { color: #d1d1d6; }
 
-/* 右侧正文区 */
-.main-article-content { background: #0d0d0f; border: 0.0625rem solid rgba(255, 255, 255, 0.08); border-radius: 1.25rem; padding: 3.8rem; box-shadow: 0 1.25rem 3.75rem rgba(0, 0, 0, 0.5); overflow: hidden; }
-.article-header { margin-bottom: 2.8rem; border-bottom: 0.0625rem solid rgba(255, 255, 255, 0.07); padding-bottom: 2rem; }
+/* 左侧栏底部知识共享协议声明 */
+.license-box {
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+.license-head {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  margin-bottom: 0.45rem;
+}
+.license-ico {
+  width: 0.92rem;
+  height: 0.92rem;
+  color: #8e8e93;
+  flex-shrink: 0;
+}
+.license-code,
+.license-code-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #a1a1aa;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.license-code-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.license-desc {
+  margin: 0;
+  font-size: 0.73rem;
+  line-height: 1.65;
+  color: #6e6e73;
+}
+
+/* 右侧正文区（外框几何与 morph-engine.js 1:1 对齐，内部正文采用黄金栏宽） */
+.main-article-content {
+  min-width: 0;
+  background: #0d0d0f;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.25rem;
+  padding: 3.8rem;
+  box-shadow: 0 1.25rem 3.75rem rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  --prose-measure: 48rem;
+  --wide-measure: 58rem;
+}
+.article-header {
+  width: 100%;
+  max-width: var(--prose-measure);
+  margin: 0 auto 2.8rem auto;
+  border-bottom: 0.0625rem solid rgba(255, 255, 255, 0.07);
+  padding-bottom: 2rem;
+}
 .article-title { font-size: 2.85rem; font-weight: 900; line-height: 1.22; background: linear-gradient(180deg, #ffffff 40%, #999999 100%); -webkit-background-clip: text; margin-bottom: 1rem; }
 .article-subtitle { font-size: 1.15rem; color: #98989d; font-weight: 400; line-height: 1.6; }
-.article-cover { width: 100%; aspect-ratio: 21 / 9; border-radius: 0.875rem; overflow: hidden; margin-bottom: 3rem; border: 0.0625rem solid rgba(255, 255, 255, 0.08); }
-.article-cover img { width: 100%; height: 100%; object-fit: cover; }
+.article-cover {
+  width: 100%;
+  max-width: var(--wide-measure);
+  margin: 0 auto 3rem auto;
+  aspect-ratio: 21 / 9;
+  border-radius: 0.875rem;
+  overflow: hidden;
+  isolation: isolate;
+  clip-path: inset(0 round 0.875rem);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+.article-cover img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
-/* Markdown 重排引擎 */
-.markdown-body { font-size: 1.08rem; line-height: 1.95; color: #e5e5ea; font-weight: 500; word-break: break-word; }
-.markdown-body p { margin-bottom: 1.75rem; }
-.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { color: #ffffff; font-weight: 700; margin-top: 3.2rem; margin-bottom: 1.25rem; scroll-margin-top: 6.5rem; line-height: 1.35; }
-.markdown-body h2 { font-size: 1.7rem; border-bottom: 0.0625rem solid rgba(255, 255, 255, 0.08); padding-bottom: 0.75rem; position: relative; padding-left: 0.85rem; }
+/* Markdown 重排引擎（舒展字重与呼吸感行韵） */
+.markdown-body {
+  font-size: 1.08rem;
+  line-height: 2.08;
+  letter-spacing: 0.032em;
+  word-spacing: 0.04em;
+  color: #e5e5ea;
+  font-weight: 400;
+  word-break: break-word;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.markdown-body > * {
+  max-width: var(--prose-measure);
+  margin-left: auto;
+  margin-right: auto;
+}
+.markdown-body > .md-table-wrap,
+.markdown-body > .md-code-block,
+.markdown-body > pre,
+.markdown-body > table,
+.markdown-body > figure,
+.markdown-body > .katex-display {
+  max-width: var(--wide-measure);
+}
+.markdown-body p { margin-bottom: 1.95rem; text-wrap: pretty; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { color: #ffffff; font-weight: 700; margin-top: 3.6rem; margin-bottom: 1.45rem; scroll-margin-top: 6.5rem; line-height: 1.42; }
+.markdown-body h2 { font-size: 1.7rem; border-bottom: 0.0625rem solid rgba(255, 255, 255, 0.08); padding-bottom: 0.75rem; position: relative; padding-left: 1.25rem; }
 .markdown-body h2::before { content: ''; position: absolute; left: 0; top: 15%; height: 70%; width: 0.25rem; background: var(--themeColor); border-radius: 0.125rem; box-shadow: 0 0 0.5rem rgba(var(--themeColorRgb), 0.6); }
 .markdown-body h3 { font-size: 1.35rem; color: #f2f2f7; }
 .markdown-body h4 { font-size: 1.35rem; color: #f2f2f7; }
-.markdown-body strong { color: #ffffff; font-weight: 700; background: linear-gradient(180deg, transparent 65%, rgba(var(--themeColorRgb), 0.25) 65%); padding: 0 0.15rem; border-radius: 0.125rem; }
-.markdown-body blockquote { background: rgba(255, 255, 255, 0.025); border-left: 0.25rem solid var(--themeColor); border-radius: 0 0.75rem 0.75rem 0; padding: 1.125rem 1.5rem; color: #aeaeb2; margin: 2rem 0; border-top: 1px solid rgba(255, 255, 255, 0.04); border-right: 1px solid rgba(255, 255, 255, 0.04); border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
-.markdown-body blockquote p { margin-bottom: 0; line-height: 1.8; }
-.markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin-bottom: 1.85rem; }
-.markdown-body li { margin-bottom: 0.625rem; padding-left: 0.25rem; }
+.markdown-body strong { color: #ffffff; font-weight: 650; }
+.markdown-body blockquote { background: rgba(255, 255, 255, 0.025); border-left: 0.25rem solid var(--themeColor); border-radius: 0 0.75rem 0.75rem 0; padding: 1.35rem 1.7rem; color: #aeaeb2; margin: 2.35rem auto; border-top: 1px solid rgba(255, 255, 255, 0.04); border-right: 1px solid rgba(255, 255, 255, 0.04); border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+.markdown-body blockquote p { margin-bottom: 0.85rem; line-height: 1.98; }
+.markdown-body blockquote p:last-child { margin-bottom: 0; }
+.markdown-body ul, .markdown-body ol { padding-left: 1.5rem; margin-bottom: 2.1rem; }
+.markdown-body li { margin-bottom: 0.85rem; padding-left: 0.3rem; line-height: 2.02; }
+.markdown-body li > p { margin-bottom: 0.85rem; }
 .markdown-body li::marker { color: var(--themeColor); font-weight: 700; }
 .markdown-body :not(pre) > code { background: rgba(var(--themeColorRgb), 0.12); color: #60a5fa; padding: 0.2rem 0.5rem; border-radius: 0.375rem; font-size: 0.875em; border: 0.0625rem solid rgba(var(--themeColorRgb), 0.2); }
-.markdown-body pre { background: #090d13 !important; border: 0.0625rem solid rgba(255, 255, 255, 0.1) !important; padding: 1.5rem; border-radius: 0.875rem; overflow-x: auto; margin: 2rem 0; box-shadow: inset 0 0 1rem rgba(0, 0, 0, 0.5); }
+
+/* 代码块增强容器（顶栏语言标识 + 一键复制） */
+.md-code-block {
+  margin: 2rem auto;
+  border-radius: 0.875rem;
+  border: 0.0625rem solid rgba(255, 255, 255, 0.1);
+  background: #090d13;
+  overflow: hidden;
+  box-shadow: inset 0 0 1rem rgba(0, 0, 0, 0.5);
+}
+.md-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.95rem;
+  background: rgba(255, 255, 255, 0.035);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.md-code-lang {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.md-code-copy {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.32rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.md-code-copy:hover {
+  border-color: rgba(var(--themeColorRgb), 0.55);
+  color: #ffffff;
+  background: rgba(var(--themeColorRgb), 0.16);
+}
+.md-code-copy.copied {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.12);
+}
+.md-code-block pre {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 1.35rem 1.5rem !important;
+}
+.markdown-body pre { background: #090d13 !important; border: 0.0625rem solid rgba(255, 255, 255, 0.1) !important; padding: 1.5rem; border-radius: 0.875rem; overflow-x: auto; margin: 2rem auto; box-shadow: inset 0 0 1rem rgba(0, 0, 0, 0.5); }
 .markdown-body pre code { background: transparent !important; color: #e6edf3 !important; padding: 0; border: none; font-size: 0.92em; line-height: 1.65; }
+
+/* 正文图片与图注排版 */
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 2rem auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.markdown-body figure {
+  margin: 2.2rem auto;
+}
+.markdown-body figcaption {
+  margin-top: 0.65rem;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #8e8e93;
+  line-height: 1.5;
+}
+
 .markdown-body a { color: var(--themeColor); text-decoration: none; border-bottom: 1px dashed var(--themeColor); padding-bottom: 0.05rem; transition: all 0.2s ease; }
 .markdown-body a:hover { border-bottom-style: solid; opacity: 0.85; }
-.markdown-body hr { border: none; height: 0.0625rem; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent); margin: 3.5rem 0; }
-.markdown-body table { width: 100%; border-collapse: collapse; margin: 2rem 0; border-radius: 0.75rem; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); }
-.markdown-body th, .markdown-body td { padding: 0.85rem 1.125rem; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
-.markdown-body th { background: rgba(255, 255, 255, 0.05); color: #ffffff; font-weight: 700; }
-.markdown-body tr:nth-child(even) { background: rgba(255, 255, 255, 0.015); }
+.markdown-body hr { border: none; height: 0.0625rem; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent); margin: 3.5rem auto; }
+
+/* 出版级数据表格系统（横向防溢出容器 + 吸顶表头 + 等宽数字 + 悬停高亮） */
+.md-table-wrap {
+  position: relative;
+  width: 100%;
+  margin: 2rem auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.016);
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+.md-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.md-table-scroll::-webkit-scrollbar { height: 6px; }
+.md-table-scroll::-webkit-scrollbar-track { background: transparent; }
+.md-table-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+.md-table-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.26); }
+.md-table-wrap::before,
+.md-table-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 2;
+}
+.md-table-wrap::before {
+  left: 0;
+  background: linear-gradient(to right, rgba(13, 13, 15, 0.88), transparent);
+}
+.md-table-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(13, 13, 15, 0.88), transparent);
+}
+.md-table-wrap.can-scroll-left::before { opacity: 1; }
+.md-table-wrap.can-scroll-right::after { opacity: 1; }
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  font-size: 0.925rem;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.markdown-body > table {
+  margin: 2rem auto;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.markdown-body thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #14161c;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+  border-right: 1px solid rgba(255, 255, 255, 0.045);
+  white-space: nowrap;
+}
+.markdown-body thead th:last-child { border-right: none; }
+.markdown-body tbody td {
+  padding: 0.82rem 1.15rem;
+  text-align: left;
+  vertical-align: top;
+  color: #d4d4dc;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-right: 1px solid rgba(255, 255, 255, 0.035);
+}
+.markdown-body tbody td:last-child { border-right: none; }
+.markdown-body tbody td:first-child {
+  color: #f4f4f6;
+  font-weight: 500;
+}
+.markdown-body tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.018);
+}
+.markdown-body tbody tr {
+  transition: background-color 0.15s ease;
+}
+.markdown-body tbody tr:hover {
+  background: rgba(var(--themeColorRgb), 0.075);
+}
+.markdown-body tbody tr:last-child td {
+  border-bottom: none;
+}
+.markdown-body th[align="center"], .markdown-body td[align="center"] { text-align: center; }
+.markdown-body th[align="right"], .markdown-body td[align="right"] { text-align: right; }
+.markdown-body td code, .markdown-body th code {
+  font-size: 0.83em;
+  padding: 0.1rem 0.36rem;
+  white-space: nowrap;
+}
 
 /* KaTeX 数学公式排版适配（深/浅色双主题 + 移动端防溢出横滑） */
 .markdown-body .katex { font-size: 1.06em; color: #f4f6fa; }
@@ -87,7 +357,7 @@ html, body { overflow-x: clip !important; }
   overflow-x: auto;
   overflow-y: hidden;
   padding: 1.15rem 1.25rem;
-  margin: 1.75rem 0;
+  margin: 1.75rem auto;
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 0.75rem;
@@ -114,12 +384,28 @@ html.light-mode .main-article-content { background: #ffffff; border-color: rgba(
 html.perf-degraded.light-mode .main-article-content { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important; }
 html.light-mode .article-title { background: linear-gradient(180deg, #1d1d1f 30%, #6e6e73 100%) !important; -webkit-background-clip: text !important; }
 html.light-mode .category-pill { background: rgba(0, 0, 0, 0.04); border-color: rgba(0, 0, 0, 0.06); color: #6e6e73; }
+html.light-mode .tag-item { background: rgba(0, 0, 0, 0.045); color: #6e6e73; }
+html.light-mode .license-box { border-top-color: rgba(0, 0, 0, 0.07) !important; }
+html.light-mode .license-ico { color: #86868b; }
+html.light-mode .license-code, html.light-mode .license-code-link { color: #52525b; }
+html.light-mode .license-code-link:hover { color: #0f172a; }
+html.light-mode .license-desc { color: #86868b; }
 html.light-mode .meta-row, html.light-mode .box-title, html.light-mode .toc-item, html.light-mode .recent-item-link { color: #86868b; }
 html.light-mode .toc-item:hover, html.light-mode .recent-item-link:hover { color: #1d1d1f; }
 html.light-mode .toc-list { border-left-color: rgba(0, 0, 0, 0.08); }
 html.light-mode .markdown-body { color: #2c2c2e; }
 html.light-mode .markdown-body h1, html.light-mode .markdown-body h2, html.light-mode .markdown-body h3, html.light-mode .markdown-body h4, html.light-mode .markdown-body strong { color: #1d1d1f; }
 html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); border-color: var(--themeColor); color: #555555; }
+html.light-mode .markdown-body img { border-color: rgba(15, 23, 42, 0.08); }
+html.light-mode .md-table-wrap { border-color: rgba(15, 23, 42, 0.10); background: #ffffff; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
+html.light-mode .md-table-wrap::before { background: linear-gradient(to right, rgba(255, 255, 255, 0.92), transparent); }
+html.light-mode .md-table-wrap::after { background: linear-gradient(to left, rgba(255, 255, 255, 0.92), transparent); }
+html.light-mode .md-table-scroll::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.16); }
+html.light-mode .markdown-body thead th { background: #f4f6f9; color: #0f172a; border-bottom-color: rgba(15, 23, 42, 0.12); border-right-color: rgba(15, 23, 42, 0.05); }
+html.light-mode .markdown-body tbody td { color: #334155; border-bottom-color: rgba(15, 23, 42, 0.07); border-right-color: rgba(15, 23, 42, 0.04); }
+html.light-mode .markdown-body tbody td:first-child { color: #0f172a; }
+html.light-mode .markdown-body tbody tr:nth-child(even) { background: #fafbfd; }
+html.light-mode .markdown-body tbody tr:hover { background: rgba(var(--themeColorRgb), 0.055); }
 
 /* 桌面端隐藏移动端组件 */
 .mobile-toc-fab-wrapper,
@@ -177,20 +463,26 @@ html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); bor
   .article-cover {
     margin-bottom: 1.8rem !important;
     border-radius: 0.6rem !important;
+    clip-path: inset(0 round 0.6rem) !important;
   }
 
   .markdown-body {
-    font-size: 0.98rem !important;
-    line-height: 1.75 !important;
+    font-size: 1rem !important;
+    line-height: 1.95 !important;
+    letter-spacing: 0.025em;
   }
   .markdown-body p {
-    margin-bottom: 1.25rem !important;
+    margin-bottom: 1.5rem !important;
+  }
+  .markdown-body li {
+    margin-bottom: 0.7rem;
+    line-height: 1.9;
   }
   .markdown-body h2 {
     font-size: 1.35rem !important;
     margin-top: 2rem !important;
     margin-bottom: 0.85rem !important;
-    padding-left: 0.65rem !important;
+    padding-left: 1rem !important;
   }
   .markdown-body h3 {
     font-size: 1.15rem !important;
@@ -211,10 +503,17 @@ html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); bor
     padding: 0.85rem 1rem !important;
     margin: 1.25rem 0 !important;
   }
+  .md-table-wrap {
+    margin-top: 1.4rem;
+    margin-bottom: 1.4rem;
+    border-radius: 0.6rem;
+  }
   .markdown-body table {
-    display: block;
-    overflow-x: auto;
-    font-size: 0.85rem;
+    font-size: 0.86rem;
+  }
+  .markdown-body thead th,
+  .markdown-body tbody td {
+    padding: 0.65rem 0.85rem;
   }
   .markdown-body .katex { font-size: 0.98em; }
   .markdown-body .katex-display {
@@ -233,24 +532,45 @@ html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); bor
   }
 
   .mobile-toc-fab {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    background: rgba(20, 20, 26, 0.8);
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.12);
     color: #ffffff;
     font-size: 0.85rem;
     font-weight: 700;
     padding: 0.65rem 1.15rem;
-    border-radius: 30px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    border-radius: 9999px;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     cursor: pointer;
-    transition: transform 0.2s ease, background 0.2s ease;
+    transform: translateZ(0);
+    transition: transform 0.2s ease, border-color 0.25s ease;
+  }
+  .mobile-toc-fab-glass {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgba(5, 5, 7, 0.64) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(210%) !important;
+    backdrop-filter: blur(28px) saturate(210%) !important;
+    pointer-events: none;
+    z-index: 0;
+    transform: translateZ(0);
+    transition: background 0.3s ease, backdrop-filter 0.3s ease;
   }
   .mobile-toc-fab:active {
     transform: scale(0.95);
+  }
+  .mobile-toc-fab svg,
+  .mobile-toc-fab .mobile-toc-fab-label {
+    position: relative;
+    z-index: 1;
   }
   .mobile-toc-fab svg {
     width: 1.1rem;
@@ -397,10 +717,14 @@ html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); bor
 
   /* 明亮模式适配 */
   html.light-mode .mobile-toc-fab {
-    background: rgba(255, 255, 255, 0.88);
-    border-color: rgba(0, 0, 0, 0.1);
+    border-color: rgba(0, 0, 0, 0.08);
     color: #1d1d1f;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+  html.light-mode .mobile-toc-fab-glass {
+    background: rgba(255, 255, 255, 0.78) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+    backdrop-filter: blur(24px) saturate(190%) !important;
   }
   html.light-mode .mobile-drawer-content {
     background: rgba(255, 255, 255, 0.94);
@@ -414,13 +738,14 @@ html.light-mode .markdown-body blockquote { background: rgba(0, 0, 0, 0.02); bor
   }
 
   /* 性能降级适配 */
-  html.perf-degraded .mobile-toc-fab,
+  html.perf-degraded .mobile-toc-fab-glass,
   html.perf-degraded .mobile-drawer-content {
+    -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
-    background: #18181c !important;
+    background: rgba(5, 5, 7, 0.92) !important;
   }
-  html.light-mode.perf-degraded .mobile-toc-fab,
+  html.light-mode.perf-degraded .mobile-toc-fab-glass,
   html.light-mode.perf-degraded .mobile-drawer-content {
-    background: #ffffff !important;
+    background: rgba(255, 255, 255, 0.94) !important;
   }
 }

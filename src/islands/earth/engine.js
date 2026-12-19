@@ -1,7 +1,10 @@
 // 3D 地球渲染引擎（保留原版外层大气，融合精密天文轨道环、巡航卫星光点、星座星图、银河/晴空穹顶、环形山月球与洋流/灾害系统）
 import { loadGsap } from '../../core/island-scheduler.js';
 
-const TEXTURE_BASE = 'https://unpkg.com/three-globe@2.45.7/example/img';
+// 纹理加载优先级：1) 同源 Workers Static Assets (/earth) -> 2) R2 Bucket (构建时重写) -> 3) CDN 兜底
+const TEXTURE_PRIMARY_BASE = '/earth';
+const TEXTURE_BUCKET_BASE = 'https://unpkg.com/three-globe@2.45.7/example/img';
+const TEXTURE_CDN_FALLBACK = 'https://unpkg.com/three-globe@latest/example/img';
 const EONET_CACHE_KEY = 'quasar_earth_eonet_v1';
 const EONET_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -115,23 +118,31 @@ const nebulaFragmentShader = `
     float darkIntensity = band * (0.34 + 0.66 * cloudB) * (1.0 - dustRift * 0.48) + cloudA * 0.10;
     vec4 darkSky = vec4(neb * darkIntensity * 2.05, clamp(darkIntensity * 0.90, 0.0, 0.92));
 
-    // 浅色模式：自然清透的晴空蓝雾 + 轻柔卷云 + 微暖晨光
-    float skyGrad = smoothstep(-0.32, 0.62, d.y);
-    vec3 horizonMist = vec3(0.93, 0.95, 0.98);
-    vec3 ceruleanSky = vec3(0.75, 0.85, 0.97);
-    vec3 warmSunMist = vec3(1.0, 0.94, 0.88);
+    // 浅色模式：纯净丝滑的高空晴朗天幕 + 柔和层次卷云 + 暖金晨曦光晕（无网格、不空洞）
+    float skyGrad = smoothstep(-0.42, 0.72, d.y);
+    vec3 lowerHorizon = vec3(0.93, 0.95, 0.99);
+    vec3 midAzure = vec3(0.79, 0.87, 0.97);
+    vec3 zenithSky = vec3(0.64, 0.78, 0.94);
+    vec3 warmSunMist = vec3(1.0, 0.93, 0.85);
 
-    vec3 cirrusP = d * vec3(1.7, 3.4, 1.7) + vec3(uTime * 0.0028, 0.0, -uTime * 0.0018);
+    vec3 dayBase = mix(lowerHorizon, midAzure, smoothstep(0.0, 0.55, skyGrad));
+    dayBase = mix(dayBase, zenithSky, smoothstep(0.45, 1.0, skyGrad) * 0.85);
+
+    // 丝滑高空卷云（暖白向阳顶面 + 柔和冷蓝云底，无任何人工线条）
+    vec3 cirrusP = d * vec3(1.6, 3.2, 1.6) + vec3(uTime * 0.0024, 0.0, -uTime * 0.0016);
     float cA = fbm(cirrusP);
-    float cB = fbm(cirrusP * 2.1 + vec3(cA * 1.05));
-    float silkWisps = smoothstep(0.44, 0.76, cB) * smoothstep(-0.22, 0.42, d.y);
+    float cB = fbm(cirrusP * 2.0 + vec3(cA * 1.1));
+    float silkWisps = smoothstep(0.42, 0.74, cB) * smoothstep(-0.25, 0.45, d.y);
+    float cloudShade = smoothstep(0.38, 0.66, cA);
+    vec3 cloudCol = mix(vec3(0.75, 0.84, 0.95), vec3(0.995, 0.997, 1.0), cloudShade);
 
-    float sunSpot = exp(-pow(length(d - normalize(vec3(0.52, 0.36, -0.77))) / 0.66, 2.0));
-    vec3 dayBase = mix(horizonMist, ceruleanSky, skyGrad * 0.76);
-    dayBase = mix(dayBase, warmSunMist, sunSpot * 0.42);
-    dayBase = mix(dayBase, vec3(1.0, 1.0, 1.0), silkWisps * 0.54);
+    float sunSpot = exp(-pow(length(d - normalize(vec3(0.50, 0.36, -0.78))) / 0.58, 2.0));
+    float sunGlow = exp(-pow(length(d - normalize(vec3(0.50, 0.36, -0.78))) / 0.24, 2.0));
+    dayBase = mix(dayBase, warmSunMist, sunSpot * 0.55);
+    dayBase = mix(dayBase, vec3(1.0, 0.97, 0.92), sunGlow * 0.35);
+    dayBase = mix(dayBase, cloudCol, silkWisps * 0.60);
 
-    float lightAlpha = clamp(0.40 + skyGrad * 0.30 + silkWisps * 0.20 + sunSpot * 0.12, 0.0, 0.78);
+    float lightAlpha = clamp(0.58 + skyGrad * 0.28 + silkWisps * 0.14 + sunSpot * 0.10, 0.0, 0.90);
     vec4 lightSky = vec4(dayBase, lightAlpha);
 
     gl_FragColor = mix(darkSky, lightSky, uIsLightMode);
@@ -172,8 +183,8 @@ const orbitRingFragmentShader = `
       mix(lightBase, lightComet, comet),
       uIsLightMode
     );
-    float baseAlpha = mix(0.13, 0.15, uIsLightMode) * ticks;
-    float pulseAlpha = comet * mix(0.38, 0.32, uIsLightMode);
+    float baseAlpha = mix(0.13, 0.23, uIsLightMode) * ticks;
+    float pulseAlpha = comet * mix(0.38, 0.44, uIsLightMode);
     gl_FragColor = vec4(col, baseAlpha + pulseAlpha);
   }
 `;
@@ -309,11 +320,14 @@ const bgStarVertexShader = `
   uniform float uTime;
   varying float vTwinkle;
   varying float vTemp;
+  varying float vSparkle;
   void main() {
-    vTwinkle = 0.45 + 0.55 * sin(uTime * aSpeed + aPhase);
+    float wave = 0.5 + 0.5 * sin(uTime * aSpeed + aPhase);
+    vTwinkle = 0.34 + 0.66 * (wave * wave);
     vTemp = aTemp;
+    vSparkle = smoothstep(4.2, 7.2, aSize);
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (0.48 + 0.52 * vTwinkle) * (300.0 / -mvPosition.z);
+    gl_PointSize = clamp(aSize * (0.50 + 0.50 * vTwinkle) * (270.0 / -mvPosition.z), 1.0, 14.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -323,24 +337,32 @@ const starFragmentShader = `
   uniform float uIsLightMode;
   varying float vTwinkle;
   varying float vTemp;
+  varying float vSparkle;
   void main() {
     float vis = 1.0 - uIsLightMode;
     if (vis <= 0.02) discard;
     vec2 coord = gl_PointCoord - vec2(0.5);
     float dist = length(coord);
     if (dist > 0.5) discard;
-    float core = smoothstep(0.20, 0.0, dist);
-    float halo = smoothstep(0.50, 0.06, dist) * 0.58;
-    float alpha = (core + halo) * (0.28 + 0.72 * vTwinkle) * vis;
 
-    vec3 warmStar = vec3(1.0, 0.86, 0.68);
-    vec3 whiteStar = vec3(0.97, 0.98, 1.0);
-    vec3 coolStar = vec3(0.68, 0.84, 1.0);
-    vec3 starColor = vTemp < 0.45
-      ? mix(warmStar, whiteStar, vTemp / 0.45)
-      : mix(whiteStar, coolStar, (vTemp - 0.45) / 0.55);
+    // 针尖星核 + 柔和星晕 + 亮星纤细十字星芒（点点星光）
+    float core = smoothstep(0.18, 0.0, dist);
+    float halo = smoothstep(0.48, 0.05, dist) * 0.55;
+    float spikeH = exp(-abs(coord.y) * 26.0) * smoothstep(0.50, 0.02, abs(coord.x));
+    float spikeV = exp(-abs(coord.x) * 26.0) * smoothstep(0.50, 0.02, abs(coord.y));
+    float crossSpark = (spikeH + spikeV) * 0.72 * vSparkle;
 
-    gl_FragColor = vec4(starColor, clamp(alpha, 0.0, 1.0) * 0.94);
+    float alpha = (core * 1.15 + halo + crossSpark) * (0.32 + 0.68 * vTwinkle) * vis;
+
+    vec3 warmStar = vec3(1.0, 0.86, 0.66);
+    vec3 whiteStar = vec3(0.98, 0.99, 1.0);
+    vec3 coolStar = vec3(0.66, 0.84, 1.0);
+    vec3 starColor = vTemp < 0.42
+      ? mix(warmStar, whiteStar, vTemp / 0.42)
+      : mix(whiteStar, coolStar, (vTemp - 0.42) / 0.58);
+    starColor = mix(starColor, vec3(1.0, 1.0, 1.0), core * 0.55);
+
+    gl_FragColor = vec4(starColor, clamp(alpha, 0.0, 1.0) * 0.96);
   }
 `;
 
@@ -372,6 +394,7 @@ const earthFragmentShader = `
   uniform float uIsLightMode;
   uniform float uTexReady;
   uniform vec4 uThermalEvents[10];
+  uniform vec4 uGeoEvents[12];
   varying vec2 vUv;
   varying vec3 vNormal;
   varying vec3 vWorldPosition;
@@ -394,6 +417,15 @@ const earthFragmentShader = `
           mix(thermalHash(i + vec3(0,1,1)), thermalHash(i + vec3(1,1,1)), f.x), f.y),
       f.z
     );
+  }
+
+  vec3 acesFilm(vec3 x) {
+    float a = 2.51;
+    float b = 0.03;
+    float c = 2.43;
+    float d = 0.59;
+    float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
   }
 
   void main() {
@@ -435,42 +467,69 @@ const earthFragmentShader = `
     float rawDot = dot(normal, uSunDirection);
     float reliefDot = dot(bumpedNormal, uSunDirection);
     float dayMix = smoothstep(-0.18, 0.16, rawDot);
-    float reliefShade = mix(0.84, 1.16, clamp(reliefDot * 0.5 + 0.5, 0.0, 1.0));
+    float ndv = max(dot(normal, viewDir), 0.0);
 
-    // 浅色模式 1:1 还原原版清透冷蓝调色，深色模式保留浮雕立体感
+    // 保留原版清透冷蓝贴图调色，再转换到线性反照率空间进行真实朗伯/软包裹磨砂光照
     vec3 origLightDay = clamp(rawDay * vec3(0.82, 0.94, 1.15), 0.0, 1.0);
     float origLuma = dot(origLightDay, vec3(0.299, 0.587, 0.114));
     origLightDay = mix(origLightDay, vec3(0.12, 0.28, 0.52) * origLuma * 1.4, 0.1);
 
-    vec3 darkDay = clamp(rawDay * mix(vec3(0.92, 0.97, 1.06) * reliefShade, vec3(0.76, 0.92, 1.18), waterMask), 0.0, 1.0);
+    vec3 darkDay = clamp(rawDay * mix(vec3(0.92, 0.97, 1.06), vec3(0.76, 0.92, 1.18), waterMask), 0.0, 1.0);
     float darkLuma = dot(darkDay, vec3(0.299, 0.587, 0.114));
     darkDay = mix(darkDay, vec3(0.07, 0.23, 0.49) * darkLuma * 1.42, 0.12 * waterMask + 0.05);
 
     vec3 gradedDay = mix(darkDay, origLightDay, uIsLightMode);
 
-    float ndv = max(dot(normal, viewDir), 0.0);
     float innerHaze = pow(1.0 - ndv, 3.6);
     float sunFacing = smoothstep(-0.22, 0.35, rawDot);
-    vec3 hazeTint = vec3(0.32, 0.62, 1.0);
-    gradedDay = mix(gradedDay, hazeTint, innerHaze * 0.34 * sunFacing * (1.0 - uIsLightMode));
-
     float shimmer = 0.95 + 0.05 * sin(uTime * 1.3 + vUv.x * 180.0 + vUv.y * 100.0);
-    vec3 cityLights = pow(max(nightColor.rgb, 0.0), vec3(0.9)) * vec3(2.8, 1.62, 0.72) * shimmer;
-    vec3 darkEarthBase = gradedDay * vec3(0.055, 0.098, 0.195);
-    vec3 lightModeShadow = gradedDay * 0.8;
-    vec3 darkSide = mix(cityLights + darkEarthBase, lightModeShadow, uIsLightMode);
-
-    vec3 finalColor = mix(darkSide, gradedDay, dayMix);
-
-    // 三波段晨昏线瑞利散射
     float goldenBand = exp(-pow((rawDot - 0.02) / 0.10, 2.0));
     float crimsonBand = exp(-pow((rawDot + 0.05) / 0.09, 2.0));
     float indigoBand = exp(-pow((rawDot + 0.14) / 0.13, 2.0));
-    vec3 rayleighTerminator =
-      vec3(1.0, 0.52, 0.18) * goldenBand * 0.34 +
-      vec3(0.88, 0.24, 0.14) * crimsonBand * 0.26 +
-      vec3(0.16, 0.30, 0.78) * indigoBand * 0.22;
-    finalColor += rayleighTerminator * (1.0 - uIsLightMode * 0.85);
+    vec3 halfDir = normalize(uSunDirection + viewDir);
+    float ndh = max(dot(normal, halfDir), 0.0);
+
+    // 路径 A：原版通透冷蓝贴图光照（浅色模式引入真实冷蓝背阴面与球面明暗纵深）
+    float reliefShade = mix(0.84, 1.16, clamp(reliefDot * 0.5 + 0.5, 0.0, 1.0));
+    float lightSpherical = mix(1.0, mix(0.74, 1.05, pow(ndv, 0.42)), uIsLightMode);
+    vec3 origDayLit = mix(gradedDay * mix(reliefShade, 1.0, waterMask), vec3(0.32, 0.62, 1.0), innerHaze * 0.28 * sunFacing * (1.0 - uIsLightMode)) * lightSpherical;
+    vec3 origCity = pow(max(nightColor.rgb, vec3(0.0)), vec3(0.95)) * vec3(2.4, 1.48, 0.68) * shimmer;
+    vec3 lightShadowSide = origDayLit * vec3(0.36, 0.44, 0.58);
+    vec3 origDark = mix(origCity + origDayLit * vec3(0.055, 0.098, 0.195), lightShadowSide, uIsLightMode);
+    vec3 origBase = mix(origDark, origDayLit, dayMix);
+    origBase += (
+      vec3(1.0, 0.52, 0.18) * goldenBand * 0.26 +
+      vec3(0.88, 0.24, 0.14) * crimsonBand * 0.20 +
+      vec3(0.16, 0.30, 0.78) * indigoBand * 0.18
+    ) * (1.0 - uIsLightMode * 0.85);
+
+    // 路径 B：线性反照率 + 真实朗伯/软包裹磨砂光照 + ACES Filmic
+    vec3 linearAlbedo = pow(max(gradedDay, vec3(0.0001)), vec3(2.2));
+    float wrapDiffuse = max((reliefDot + mix(0.14, 0.18, uIsLightMode)) / mix(1.14, 1.18, uIsLightMode), 0.0);
+    float sunIrradiance = pow(wrapDiffuse, 0.88) * mix(1.72, 1.56, uIsLightMode);
+    vec3 darkAmbient = linearAlbedo * vec3(0.036, 0.062, 0.125);
+    vec3 lightAmbient = linearAlbedo * vec3(0.14, 0.20, 0.30);
+    vec3 litLinear = linearAlbedo * sunIrradiance + mix(darkAmbient, lightAmbient, uIsLightMode) * (1.0 - dayMix * 0.72);
+    litLinear += vec3(0.09, 0.32, 0.88) * innerHaze * 0.28 * sunFacing * (1.0 - uIsLightMode);
+    vec3 cityLightsLin = pow(max(nightColor.rgb, vec3(0.0)), vec3(1.30)) * vec3(3.1, 1.58, 0.56) * shimmer;
+    litLinear += cityLightsLin * (1.0 - dayMix) * (1.0 - uIsLightMode);
+    litLinear += (
+      vec3(0.85, 0.32, 0.08) * goldenBand * 0.20 +
+      vec3(0.68, 0.12, 0.06) * crimsonBand * 0.14 +
+      vec3(0.08, 0.18, 0.58) * indigoBand * 0.15
+    ) * (1.0 - uIsLightMode * 0.85);
+    vec3 matteBase = pow(acesFilm(litLinear), vec3(1.0 / 2.2));
+
+    // 原版通透感与物理磨砂感 50/50 融合（浅色模式略偏向物理体积感，让球体立体饱满）
+    vec3 finalColor = mix(origBase, matteBase, mix(0.52, 0.62, uIsLightMode));
+
+    // 居中克制的海洋半哑光高光与菲涅尔边缘光（浅色模式补足柔和立体反光与球缘空气感）
+    float tightSpec = pow(ndh, mix(64.0, 32.0, uIsLightMode)) * rawSpec * mix(0.42, 0.16, uIsLightMode);
+    float broadSpec = pow(ndh, 18.0) * rawSpec * mix(0.10, 0.06, uIsLightMode);
+    finalColor += (vec3(0.86, 0.93, 1.0) * tightSpec + vec3(0.28, 0.52, 0.90) * broadSpec) * dayMix;
+
+    float fresnel = pow(1.0 - ndv, 4.8);
+    finalColor += mix(vec3(0.18, 0.48, 0.96), vec3(0.42, 0.68, 0.98), uIsLightMode) * fresnel * dayMix * mix(0.46, 0.34, uIsLightMode);
 
     // 火山/野火有机地表热斑
     float nightVisibility = mix(1.0, 0.42, dayMix) * (1.0 - uIsLightMode * 0.65);
@@ -493,18 +552,54 @@ const earthFragmentShader = `
       }
     }
 
-    // 海洋丝绒高光（浅色模式柔和哑光，彻底无塑料感）
-    vec3 halfDir = normalize(uSunDirection + viewDir);
-    float ndh = max(dot(normal, halfDir), 0.0);
-    float tightSpec = pow(ndh, mix(58.0, 24.0, uIsLightMode)) * rawSpec * mix(1.05, 0.14, uIsLightMode);
-    float broadSpec = pow(ndh, 14.0) * rawSpec * mix(0.26, 0.10, uIsLightMode);
-    finalColor += (vec3(0.88, 0.94, 1.0) * tightSpec + vec3(0.28, 0.54, 0.94) * broadSpec) * dayMix;
-
-    float fresnel = pow(1.0 - ndv, 5.0);
-    finalColor += vec3(0.20, 0.52, 1.0) * fresnel * dayMix * 0.60;
+    // 全球实时地质与水文灾害脉冲层（1=地震震中同心波纹、2=滑坡/沙尘暖赭斑块、3=洪涝/冰山/暴雪青蓝波环）
+    float geoVis = mix(1.0, 0.72, dayMix) * (1.0 - uIsLightMode * 0.28);
+    for (int i = 0; i < 12; i++) {
+      float packed = uGeoEvents[i].w;
+      if (packed < 0.5) continue;
+      vec3 center = normalize(uGeoEvents[i].xyz);
+      float ang = acos(clamp(dot(localDir, center), -1.0, 1.0));
+      float kind = floor(packed);
+      float strength = fract(packed);
+      if (kind < 1.5) {
+        // 地震：双层循环扩散的震中同心波纹 + 中心震源点
+        float maxR = 0.042 + 0.036 * strength;
+        if (ang < maxR) {
+          float phase1 = fract(uTime * 0.42 + float(i) * 0.27);
+          float phase2 = fract(phase1 + 0.5);
+          float r1 = phase1 * maxR;
+          float r2 = phase2 * maxR;
+          float ring1 = exp(-pow((ang - r1) / 0.0045, 2.0)) * (1.0 - phase1);
+          float ring2 = exp(-pow((ang - r2) / 0.0045, 2.0)) * (1.0 - phase2);
+          float core = smoothstep(0.010, 0.002, ang) * (0.75 + 0.25 * sin(uTime * 4.0 + float(i)));
+          vec3 quakeCol = mix(vec3(1.0, 0.62, 0.14), vec3(1.0, 0.28, 0.16), strength);
+          finalColor += quakeCol * (core * 1.15 + (ring1 + ring2) * 0.95) * (0.65 + 0.35 * strength) * geoVis;
+        }
+      } else if (kind < 2.5) {
+        // 滑坡 / 沙尘暴：柔和脉动的暖赭色区域光晕
+        float maxR = 0.036 + 0.020 * strength;
+        if (ang < maxR) {
+          float pulse = 0.72 + 0.28 * sin(uTime * 2.2 + float(i) * 1.7);
+          float spot = smoothstep(maxR, 0.004, ang);
+          vec3 dustCol = vec3(0.92, 0.66, 0.30);
+          finalColor += dustCol * spot * 0.85 * pulse * geoVis;
+        }
+      } else {
+        // 洪涝 / 冰山 / 暴雪：青蓝色水文异常扩散脉冲环
+        float maxR = 0.038 + 0.022 * strength;
+        if (ang < maxR) {
+          float phase = fract(uTime * 0.32 + float(i) * 0.31);
+          float r = phase * maxR;
+          float ring = exp(-pow((ang - r) / 0.005, 2.0)) * (1.0 - phase);
+          float core = smoothstep(0.011, 0.002, ang);
+          vec3 hydroCol = vec3(0.24, 0.82, 1.0);
+          finalColor += hydroCol * (core * 0.85 + ring * 0.9) * geoVis;
+        }
+      }
+    }
 
     float gray = dot(finalColor, vec3(0.299, 0.587, 0.114));
-    finalColor = mix(vec3(gray), finalColor, uSaturation);
+    finalColor = mix(vec3(gray), finalColor, uSaturation * 0.84);
 
     gl_FragColor = vec4(finalColor, 1.0);
   }
@@ -578,11 +673,11 @@ const cloudFragmentShader = `
       if (strength <= 0.01) continue;
       vec3 center = normalize(uStorms[i].xyz);
       float angDist = acos(clamp(dot(dir, center), -1.0, 1.0));
-      float radius = 0.26 * strength;
+      float radius = 0.095 * (0.72 + 0.28 * strength);
       if (angDist < radius) {
         float falloff = 1.0 - angDist / radius;
         float hemiSign = center.y >= 0.0 ? 1.0 : -1.0;
-        float swirlAngle = hemiSign * (falloff * falloff * 6.4 + uTime * 1.05 * falloff);
+        float swirlAngle = hemiSign * (falloff * falloff * 5.2 + uTime * 1.25 * falloff);
         vec3 tangentA = normalize(cross(abs(center.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), center));
         vec3 tangentB = cross(center, tangentA);
         vec3 rel = dir - center * dot(dir, center);
@@ -594,11 +689,11 @@ const cloudFragmentShader = `
         dir = normalize(center * dot(dir, center) + rotatedRel);
 
         float spiralTheta = atan(ty, tx);
-        float rainband = 0.5 + 0.5 * sin(spiralTheta * 3.0 - hemiSign * (angDist * 32.0 - uTime * 1.6));
-        float eye = smoothstep(0.026, 0.006, angDist);
-        float wall = exp(-pow((angDist - 0.052) / 0.058, 2.0));
-        cycloneBoost = max(cycloneBoost, (wall * 0.76 + falloff * (0.24 + 0.28 * rainband)) * strength);
-        cycloneEyeCut = max(cycloneEyeCut, eye * 0.90 * strength);
+        float rainband = 0.5 + 0.5 * sin(spiralTheta * 3.0 - hemiSign * (angDist * 78.0 - uTime * 2.2));
+        float eye = smoothstep(0.011, 0.003, angDist);
+        float wall = exp(-pow((angDist - 0.021) / 0.022, 2.0));
+        cycloneBoost = max(cycloneBoost, (wall * 0.82 + falloff * (0.22 + 0.30 * rainband)) * strength);
+        cycloneEyeCut = max(cycloneEyeCut, eye * 0.92 * strength);
       }
     }
 
@@ -627,7 +722,7 @@ const cloudFragmentShader = `
 
     float macroClouds = fbm(p + 1.45 * q + vec3(1.7, 3.2, t * 0.5));
     float wisps = fbm(p * 2.25 + q * 1.35);
-    float combined = macroClouds * 0.70 + wisps * 0.30 + cycloneBoost * 0.38;
+    float combined = macroClouds * 0.70 + wisps * 0.30 + cycloneBoost * 0.45;
     float density = smoothstep(0.51, 0.77, combined) * (1.0 - cycloneEyeCut);
     float totalAlphaBase = max(density, smokePlume);
     if (totalAlphaBase < 0.01) discard;
@@ -649,7 +744,8 @@ const cloudFragmentShader = `
     cloudColor = mix(cloudColor, smokeCol, clamp(smokePlume * 1.4, 0.0, 0.75));
 
     float edgeFade = smoothstep(0.04, 0.36, max(dot(normal, viewDir), 0.0));
-    float alpha = totalAlphaBase * mix(0.20, mix(0.62, 0.44, uIsLightMode), dayMix) * (0.45 + 0.55 * edgeFade);
+    float nightCloudOpacity = mix(0.04, 0.20, uIsLightMode);
+    float alpha = totalAlphaBase * mix(nightCloudOpacity, mix(0.62, 0.44, uIsLightMode), dayMix) * (0.45 + 0.55 * edgeFade);
     gl_FragColor = vec4(cloudColor, clamp(alpha, 0.0, 0.88));
   }
 `;
@@ -773,13 +869,20 @@ const atmosphereFragmentShader = `
 
 async function loadEarthTelemetry(signal) {
   let events = [];
-  try {
-    const res = await fetch('/earth-telemetry.json', { signal });
+  const ssrTelemetryEnabled =
+    typeof document === 'undefined' ||
+    document.documentElement.dataset.earthTelemetry !== 'false';
+  if (ssrTelemetryEnabled) {
+    try {
+      const res = await fetch('/earth-telemetry.json', { signal });
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data?.events)) events = data.events;
+      if (Array.isArray(data?.events) && data.events.length > 0) {
+        return data.events;
+      }
     }
   } catch {}
+  }
 
   try {
     const cachedRaw = localStorage.getItem(EONET_CACHE_KEY);
@@ -853,27 +956,35 @@ export async function mountEarthInstance(container, externalSignal) {
   const latConfig = parseFloat(container.dataset.lat || '51.4769');
   const lonConfig = parseFloat(container.dataset.lon || '0.0005');
   const isMobile = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+  const isFirefox = /firefox/i.test(navigator.userAgent);
+  const maxDpr = isFirefox ? 1.35 : 2.0;
   const satConfig = parseFloat(container.dataset.saturation || '0.88');
   const rawStarConfig = Math.max(25, parseInt(container.dataset.starcount || '58000', 10));
-  const starConfig = isMobile ? Math.min(rawStarConfig, 6500) : rawStarConfig;
+  const starConfig = isMobile ? Math.min(rawStarConfig, 6500) : isFirefox ? Math.min(rawStarConfig, 24000) : rawStarConfig;
 
+  const localSunVec = new THREE.Vector3();
   const sunVec = new THREE.Vector3();
   let lastSunUpdate = 0;
-  const getLiveSunDirection = (force = false) => {
+  // 按真实 UTC 时间与季节太阳赤纬计算地球本地坐标系下的太阳直射方向，并同步旋转到 planetGroup 世界空间
+  const getLiveSunDirection = (force = false, targetQuat = null) => {
     const nowMs = Date.now();
-    if (!force && nowMs - lastSunUpdate < 1000) return sunVec;
-    lastSunUpdate = nowMs;
-    const now = new Date(nowMs);
-    const declination = 21.5 * (Math.PI / 180);
-    const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
-    const sunLon = (12 - utcHours) * 15 * (Math.PI / 180);
-    return sunVec
-      .set(
-        Math.cos(declination) * Math.sin(sunLon),
-        Math.sin(declination),
-        Math.cos(declination) * Math.cos(sunLon)
-      )
-      .normalize();
+    if (force || nowMs - lastSunUpdate >= 1000 || lastSunUpdate === 0) {
+      lastSunUpdate = nowMs;
+      const now = new Date(nowMs);
+      const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 1);
+      const dayOfYear = (nowMs - startOfYear) / 86400000 + 1;
+      // 真实季节太阳赤纬（冬至约 -23.44°，夏至约 +23.44°）
+      const decDeg = -23.44 * Math.cos(((2 * Math.PI) / 365) * (dayOfYear + 10));
+      const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+      // 太阳直射经度：UTC 12:00 直射 0° 经线，UTC 04:00 直射东经 120°（北京时间 12:00）
+      const sunLonDeg = (12 - utcHours) * 15;
+      localSunVec.copy(latLonToVec3(THREE, decDeg, sunLonDeg, 1)).normalize();
+    }
+    sunVec.copy(localSunVec);
+    if (targetQuat) {
+      sunVec.applyQuaternion(targetQuat).normalize();
+    }
+    return sunVec;
   };
 
   let animationFrameId = null;
@@ -903,12 +1014,12 @@ export async function mountEarthInstance(container, externalSignal) {
 
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
-    antialias: !isMobile,
+    antialias: true,
     powerPreference: 'high-performance',
     precision: 'highp',
   });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.618;
   container.appendChild(renderer.domElement);
@@ -956,16 +1067,40 @@ export async function mountEarthInstance(container, externalSignal) {
     dayTexLoaded = true;
     window._isEarthTexturesLoaded = true;
   } else {
-    const textureLoader = new THREE.TextureLoader(manager);
-    textureLoader.setCrossOrigin('anonymous');
-    dayMap = textureLoader.load(`${TEXTURE_BASE}/earth-blue-marble.jpg`, () => {
+    const loadTextureWithFallback = (fileName, onReady) => {
+      const tex = new THREE.Texture();
+      tex.anisotropy = maxAnisotropy;
+      const bases = Array.from(new Set([TEXTURE_PRIMARY_BASE, TEXTURE_BUCKET_BASE, TEXTURE_CDN_FALLBACK]));
+      let idx = 0;
+      const tryNext = () => {
+        if (idx >= bases.length) return;
+        const base = bases[idx++];
+        const url = `${base}/${fileName}`;
+        const img = new Image();
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.decoding = 'async';
+        img.onload = () => {
+          tex.image = img;
+          tex.needsUpdate = true;
+          if (onReady) onReady();
+        };
+        img.onerror = () => {
+          tryNext();
+        };
+        img.src = url;
+      };
+      tryNext();
+      return tex;
+    };
+
+    dayMap = loadTextureWithFallback('earth-blue-marble.jpg', () => {
       dayTexLoaded = true;
+      window._isEarthTexturesLoaded = true;
     });
-    nightMap = textureLoader.load(`${TEXTURE_BASE}/earth-night.jpg`);
-    specMap = textureLoader.load(`${TEXTURE_BASE}/earth-water.png`);
-    dayMap.anisotropy = maxAnisotropy;
-    nightMap.anisotropy = maxAnisotropy;
-    specMap.anisotropy = maxAnisotropy;
+    nightMap = loadTextureWithFallback('earth-night.jpg');
+    specMap = loadTextureWithFallback('earth-water.png');
     cachedTextures = { dayMap, nightMap, specMap };
   }
 
@@ -1172,7 +1307,7 @@ export async function mountEarthInstance(container, externalSignal) {
       starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       starPositions[i * 3 + 2] = r * Math.cos(phi);
-      starSizes[i] = Math.random() < 0.11 ? 4.4 + Math.random() * 5.6 : 0.75 + Math.random() * 2.1;
+      starSizes[i] = Math.random() < 0.15 ? 4.4 + Math.random() * 4.6 : 0.9 + Math.random() * 1.9;
       starPhases[i] = Math.random() * 6.28;
       starSpeeds[i] = 0.5 + Math.random() * 2.3;
       starTemps[i] = Math.random();
@@ -1231,8 +1366,10 @@ export async function mountEarthInstance(container, externalSignal) {
 
   const stormUniforms = Array.from({ length: 6 }, () => new THREE.Vector4(0, 1, 0, 0));
   const thermalUniforms = Array.from({ length: 10 }, () => new THREE.Vector4(0, 1, 0, 0));
+  const geoUniforms = Array.from({ length: 12 }, () => new THREE.Vector4(0, 1, 0, 0));
+  const stormTracks = [];
 
-  const globeGeo = new THREE.SphereGeometry(51, isMini ? 36 : isMobile ? 48 : 72, isMini ? 36 : isMobile ? 48 : 72);
+  const globeGeo = new THREE.SphereGeometry(51, isMini ? 36 : isMobile ? 64 : 72, isMini ? 36 : isMobile ? 64 : 72);
   const globeMaterial = new THREE.ShaderMaterial({
     vertexShader: earthVertexShader,
     fragmentShader: earthFragmentShader,
@@ -1247,6 +1384,7 @@ export async function mountEarthInstance(container, externalSignal) {
       uIsLightMode: { value: 0.0 },
       uTexReady: { value: dayTexLoaded ? 1.0 : 0.0 },
       uThermalEvents: { value: thermalUniforms },
+      uGeoEvents: { value: geoUniforms },
     },
   });
   const globe = new THREE.Mesh(globeGeo, globeMaterial);
@@ -1297,7 +1435,7 @@ export async function mountEarthInstance(container, externalSignal) {
   currentsGroup.visible = false;
 
   // 气旋动态浮云层
-  const cloudGeo = new THREE.SphereGeometry(51.52, isMobile ? 40 : 64, isMobile ? 40 : 64);
+  const cloudGeo = new THREE.SphereGeometry(51.52, isMobile ? 56 : 64, isMobile ? 56 : 64);
   const cloudMaterial = new THREE.ShaderMaterial({
     vertexShader: cloudVertexShader,
     fragmentShader: cloudFragmentShader,
@@ -1316,7 +1454,7 @@ export async function mountEarthInstance(container, externalSignal) {
   clouds.visible = false;
 
   // 原版外层大气壳（保持 100% 原貌）
-  const atmosGeo = new THREE.SphereGeometry(54.8, isMini ? 32 : isMobile ? 40 : 64, isMini ? 32 : isMobile ? 40 : 64);
+  const atmosGeo = new THREE.SphereGeometry(54.8, isMini ? 32 : isMobile ? 56 : 64, isMini ? 32 : isMobile ? 56 : 64);
   const atmosphereMaterial = new THREE.ShaderMaterial({
     vertexShader: atmosphereVertexShader,
     fragmentShader: atmosphereFragmentShader,
@@ -1336,6 +1474,13 @@ export async function mountEarthInstance(container, externalSignal) {
   const lat = latConfig * (Math.PI / 180);
   const lon = lonConfig * (Math.PI / 180);
   planetGroup.rotation.set(lat * 0.48, -lon - Math.PI / 2 + 0.28, 0);
+  planetGroup.updateMatrixWorld(true);
+  const syncedInitSun = getLiveSunDirection(true, planetGroup.quaternion);
+  globeMaterial.uniforms.uSunDirection.value.copy(syncedInitSun);
+  cloudMaterial.uniforms.uSunDirection.value.copy(syncedInitSun);
+  currentMaterial.uniforms.uSunDirection.value.copy(syncedInitSun);
+  moonMat.uniforms.uSunDirection.value.copy(syncedInitSun);
+  atmosphereMaterial.uniforms.uSunDirection.value.copy(syncedInitSun);
 
   const scaleTargets = [planetGroup.scale, atmosphere.scale, orbitsGroup.scale];
   const posTargets = [planetGroup.position, atmosphere.position, orbitsGroup.position];
@@ -1412,18 +1557,49 @@ export async function mountEarthInstance(container, externalSignal) {
 
   const applyTelemetryEvents = (events) => {
     if (isDestroyed || !Array.isArray(events) || !events.length) return;
+    stormTracks.length = 0;
+    stormUniforms.forEach((v) => v.set(0, 1, 0, 0));
+    thermalUniforms.forEach((v) => v.set(0, 1, 0, 0));
+    geoUniforms.forEach((v) => v.set(0, 1, 0, 0));
+
     let stormIdx = 0;
     let thermalIdx = 0;
+    let geoIdx = 0;
 
     for (const ev of events) {
       const u = latLonToVec3(THREE, ev.lat, ev.lon, 1.0);
       if (ev.category === 'storm' && stormIdx < 6) {
+        stormTracks.push({
+          lat: Number(ev.lat) || 16,
+          lon: Number(ev.lon) || 135,
+          intensity: Math.min(1.0, Math.max(0.5, Number(ev.intensity) || 0.82)),
+          phase: (stormIdx * 0.23) % 1.0,
+          period: 38 + stormIdx * 5,
+        });
         stormUniforms[stormIdx].set(u.x, u.y, u.z, ev.intensity || 0.85);
         stormIdx++;
       } else if ((ev.category === 'volcano' || ev.category === 'wildfire') && thermalIdx < 10) {
         const signed = ev.category === 'volcano' ? (ev.intensity || 0.85) : -(ev.intensity || 0.78);
         thermalUniforms[thermalIdx].set(u.x, u.y, u.z, signed);
         thermalIdx++;
+      } else if (
+        (ev.category === 'earthquake' ||
+          ev.category === 'landslide' ||
+          ev.category === 'dust' ||
+          ev.category === 'flood' ||
+          ev.category === 'ice' ||
+          ev.category === 'snow') &&
+        geoIdx < 12
+      ) {
+        const kind =
+          ev.category === 'earthquake'
+            ? 1.0
+            : ev.category === 'landslide' || ev.category === 'dust'
+              ? 2.0
+              : 3.0;
+        const normInt = Math.min(0.95, Math.max(0.25, Number(ev.intensity) || 0.72));
+        geoUniforms[geoIdx].set(u.x, u.y, u.z, kind + normInt);
+        geoIdx++;
       }
     }
   };
@@ -1475,17 +1651,17 @@ export async function mountEarthInstance(container, externalSignal) {
   }
 
   const syncConstellationTheme = (light) => {
-    constellationLineMat.color.setHex(light ? 0x3b66a8 : 0x7cb0ff);
-    constellationLineMat.opacity = light ? 0.18 : 0.24;
-    constellationNodeMat.color.setHex(light ? 0x1d4ed8 : 0xdbeafe);
-    constellationNodeMat.opacity = light ? 0.42 : 0.76;
+    constellationLineMat.color.setHex(light ? 0x365f9e : 0x7cb0ff);
+    constellationLineMat.opacity = light ? 0.28 : 0.26;
+    constellationNodeMat.color.setHex(light ? 0x1e40af : 0xdbeafe);
+    constellationNodeMat.opacity = light ? 0.60 : 0.80;
   };
 
   // 浅色模式居中饱满哑光参数（色彩饱和自然、绝无塑料反光）
   let isLightNow = document.documentElement.classList.contains('light-mode');
   syncConstellationTheme(isLightNow);
   if (isLightNow) {
-    globeMaterial.uniforms.uSaturation.value = 1.32;
+    globeMaterial.uniforms.uSaturation.value = 0.92;
     atmosphereMaterial.uniforms.uSaturation.value = 1.0618;
     atmosphereMaterial.uniforms.uIsLightMode.value = 1.0;
     atmosphereMaterial.blending = THREE.NormalBlending;
@@ -1522,6 +1698,22 @@ export async function mountEarthInstance(container, externalSignal) {
     if (clouds.visible) {
       clouds.rotation.y += 0.00032 * speedMult;
       cloudMaterial.uniforms.uTime.value = elapsed;
+
+      // 台风沿真实副高边缘抛物线路径循环往复移动（生成 → 增强转向 → 消散 → 回到源地循环）
+      for (let i = 0; i < stormTracks.length && i < 6; i++) {
+        const st = stormTracks[i];
+        const prog = ((elapsed / st.period) + st.phase) % 1.0;
+        const hemi = st.lat >= 0 ? 1 : -1;
+        // 先偏西移动，后半段受西风槽牵引向高纬微幅转向
+        const dLon = -18 * prog + 10 * Math.pow(prog, 2.4);
+        const dLat = hemi * (11 * Math.pow(prog, 1.35));
+        const curLat = Math.max(-60, Math.min(60, st.lat + dLat));
+        const curLon = st.lon + dLon;
+        const lifeEnv = Math.sin(prog * Math.PI);
+        const effStrength = st.intensity * (0.28 + 0.72 * Math.pow(lifeEnv, 0.55));
+        const pos = latLonToVec3(THREE, curLat, curLon, 1.0);
+        stormUniforms[i].set(pos.x, pos.y, pos.z, effStrength);
+      }
     }
     if (currentsGroup.visible) {
       currentMaterial.uniforms.uTime.value = elapsed;
@@ -1576,7 +1768,7 @@ export async function mountEarthInstance(container, externalSignal) {
       globeMaterial.uniforms.uTexReady.value = Math.min(1.0, globeMaterial.uniforms.uTexReady.value + 0.045);
     }
 
-    const currentSunDir = getLiveSunDirection();
+    const currentSunDir = getLiveSunDirection(false, planetGroup.quaternion);
     globeMaterial.uniforms.uSunDirection.value.copy(currentSunDir);
     cloudMaterial.uniforms.uSunDirection.value.copy(currentSunDir);
     currentMaterial.uniforms.uSunDirection.value.copy(currentSunDir);
@@ -1598,7 +1790,7 @@ export async function mountEarthInstance(container, externalSignal) {
     const low = e.detail?.mode === 'low';
     isDegradedMode = low;
     window._quasarAnimationSpeedMultiplier = low ? 0.78 : 1.0;
-    renderer.setPixelRatio(low ? 1.0 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5));
+    renderer.setPixelRatio(low ? 1.0 : Math.min(window.devicePixelRatio || 1, maxDpr));
     clouds.visible = !low;
     currentsGroup.visible = !low;
     orbitsGroup.visible = !low;
@@ -1629,7 +1821,7 @@ export async function mountEarthInstance(container, externalSignal) {
   const themeObserver = new MutationObserver(() => {
     isLightNow = document.documentElement.classList.contains('light-mode');
     syncConstellationTheme(isLightNow);
-    const targetGlobeSat = isLightNow ? 1.32 : satConfig;
+    const targetGlobeSat = isLightNow ? 0.92 : satConfig;
     const targetAtmosSat = isLightNow ? 1.0618 : satConfig;
     const targetExp = isLightNow ? 1.34 : 1.618;
     const targetLightMode = isLightNow ? 1.0 : 0.0;

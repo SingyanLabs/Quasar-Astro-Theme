@@ -1,35 +1,63 @@
 {
   "name": "quasar-astro-theme",
   "type": "module",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0",
   "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
-    "dev": "astro dev --port 4321",
-    "build": "astro build && node -e \"require('fs').renameSync('dist/client/sitemap-index.xml', 'dist/client/sitemap.xml')\"",
-    "preview": "astro preview --port 4321",
-    "astro": "astro"
+    "setup": "node scripts/setup.mjs",
+    "setup:gui": "node scripts/setup-gui.mjs",
+    "status": "node scripts/setup.mjs --status",
+    "admin:on": "node scripts/setup.mjs --admin=on",
+    "admin:off": "node scripts/setup.mjs --admin=off",
+    "admin:secret": "node scripts/gen-admin-secret.mjs",
+    "csp": "node scripts/csp-policy.mjs",
+    "postinstall": "node scripts/setup.mjs --postinstall-hint",
+    "dev": "rescript build && astro dev",
+    "build": "rescript build && node scripts/verify-rescript-ffi.mjs && env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u all_proxy -u ALL_PROXY astro build && node -e \"const fs=require('fs');const p='dist/client/sitemap-index.xml';if(fs.existsSync(p))fs.renameSync(p,'dist/client/sitemap.xml')\" && node scripts/sync-r2.mjs",
+    "preview": "pnpm build && env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u all_proxy -u ALL_PROXY astro preview --port 4321",
+    "astro": "astro",
+    "sync:r2": "node scripts/sync-r2.mjs",
+    "res:build": "rescript build && node scripts/verify-rescript-ffi.mjs",
+    "res:clean": "rescript clean",
+    "build:cf": "QUASAR_DEPLOY_TARGET=cloudflare QUASAR_RUNTIME_MODE=cloudflare npm run build",
+    "build:node": "rescript build && node scripts/verify-rescript-ffi.mjs && QUASAR_DEPLOY_TARGET=node env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u all_proxy -u ALL_PROXY astro build",
+    "start:heavy": "QUASAR_RUNTIME_MODE=local-heavy node ./dist/server/entry.mjs",
+    "start:memory": "QUASAR_RUNTIME_MODE=node-memory node ./dist/server/entry.mjs",
+    "start:nocache": "QUASAR_RUNTIME_MODE=no-cache node ./dist/server/entry.mjs",
+    "build:ssg": "node scripts/build-ssg.mjs"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^14.4.10",
     "@astrojs/markdown-remark": "^7.3.10",
-    "@astrojs/node": "^11.1.8",
-    "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/sitemap": "^3.7.7",
     "@astrojs/tailwind": "^6.0.2",
-    "astro": "^7.4.0",
-    "exifreader": "^4.50.0",
-    "gsap": "^3.15.0",
+    "astro": "^7.4.14",
+    "exifreader": "^4.57.0",
+    "gsap": "^3.15.1",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
     "tailwindcss": "^3.4.19",
-    "three": "^0.185.1"
+    "three": "^0.185.1",
+    "rescript": "^11.1.4",
+    "@astrojs/solid-js": "^5.1.0",
+    "@astrojs/svelte": "^7.0.5",
+    "lit": "^3.2.1",
+    "solid-js": "^1.9.5",
+    "svelte": "^5.25.0"
   },
   "devDependencies": {
+    "@astrojs/node": "^11.1.15",
     "prismjs": "^1.30.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.171.0"
   },
-  "description": "A cosmic-inspired Astro v7 theme grounded in Earth-like stability (2.0 RC).",
+  "optionalDependencies": {
+    "lmdb": "^3.0.12"
+  },
+  "description": "A cosmic-inspired Astro v7 theme grounded in Earth-like stability (v2.0.0).",
   "homepage": "https://github.com/SingyanLabs/Quasar-Astro-Theme",
   "repository": {
     "type": "git",
@@ -50,6 +78,9 @@
     "tailwindcss",
     "katex",
     "pwa",
-    "dark-mode"
+    "dark-mode",
+    "cloudflare-workers",
+    "mcp",
+    "rescript"
   ]
 }

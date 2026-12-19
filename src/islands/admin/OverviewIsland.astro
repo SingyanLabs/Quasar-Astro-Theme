@@ -1,0 +1,256 @@
+---
+const { bootState = {}, initialTab = 'overview' } = Astro.props;
+---
+<div data-admin-island="overview">
+        <!-- 概览 -->
+        <div id="tab-overview" class:list={["overview-scroll", { hidden: initialTab !== "overview" }]}>
+          <!-- 顶部实时状态带 -->
+          <div class="ov-ribbon">
+            <div class="ov-ribbon-left">
+              <span class="status-led">
+                <span class="status-led-dot" id="ov-status-dot"></span>
+                <span id="ov-status-text">SYSTEM NOMINAL</span>
+              </span>
+              <span class="ov-sep">/</span>
+              <span class="mono">{bootState.siteName}</span>
+              <span class="ov-sep">/</span>
+              <span class="mono">{bootState.storageMode === 'github' ? 'GITHUB CONTENTS API' : 'LOCAL FS DIRECT'}</span>
+            </div>
+            <div class="ov-ribbon-right">
+              <span class="mono">API <strong id="ov-latency" style="color:#fff;">--</strong> ms</span>
+              <span class="ov-sep">|</span>
+              <span class="mono" id="ov-clock">--:--:--</span>
+              <button id="ov-refresh-btn" type="button" class="btn" style="padding:5px 10px;font-size:11.5px;">刷新遥测</button>
+            </div>
+          </div>
+
+          <!-- 6 列全站内容资产矩阵 -->
+          <div class="kpi-matrix">
+            <button type="button" class="kpi-cell" data-jump-tab="posts">
+              <div class="kpi-head"><span>POSTS · 文章</span><span class="mono">01</span></div>
+              <div class="kpi-num mono" id="kpi-posts">--</div>
+              <div class="kpi-foot mono" id="kpi-posts-sub">读取中...</div>
+            </button>
+            <button type="button" class="kpi-cell" data-jump-tab="moments">
+              <div class="kpi-head"><span>MOMENTS · 时刻</span><span class="mono">02</span></div>
+              <div class="kpi-num mono" id="kpi-moments">--</div>
+              <div class="kpi-foot mono" id="kpi-moments-sub">读取中...</div>
+            </button>
+            <button type="button" class="kpi-cell" data-jump-tab="notes">
+              <div class="kpi-head"><span>NOTES · 语阁</span><span class="mono">03</span></div>
+              <div class="kpi-num mono" id="kpi-notes">--</div>
+              <div class="kpi-foot mono" id="kpi-notes-sub">读取中...</div>
+            </button>
+            <button type="button" class="kpi-cell" data-jump-tab="music">
+              <div class="kpi-head"><span>MUSIC · 音乐</span><span class="mono">04</span></div>
+              <div class="kpi-num mono" id="kpi-music">--</div>
+              <div class="kpi-foot mono" id="kpi-music-sub">读取中...</div>
+            </button>
+            <button type="button" class="kpi-cell" data-jump-tab="friends">
+              <div class="kpi-head"><span>FRIENDS · 友链</span><span class="mono">05</span></div>
+              <div class="kpi-num mono" id="kpi-friends">--</div>
+              <div class="kpi-foot mono" id="kpi-friends-sub">读取中...</div>
+            </button>
+            <div class="kpi-cell static">
+              <div class="kpi-head"><span>TOTAL · 全站总计</span><span class="mono">ALL</span></div>
+              <div class="kpi-num mono" id="kpi-total">--</div>
+              <div class="kpi-foot mono" id="kpi-total-sub">内容体积统计中...</div>
+            </div>
+          </div>
+
+          <!-- 内容构成比例条 -->
+          <div class="dist-panel">
+            <div class="dist-head">
+              <span>CONTENT COMPOSITION · 内容结构分布</span>
+              <span class="mono" id="dist-summary">--</span>
+            </div>
+            <div class="dist-bar" id="dist-bar"></div>
+            <div class="dist-legend mono" id="dist-legend"></div>
+          </div>
+
+          <!-- 中部两列：最近内容索引 + 快捷操作调度 -->
+          <div class="ov-main-grid">
+            <div class="arch-panel">
+              <div class="arch-panel-hd">
+                <span>RECENT CONTENT · 最近内容索引</span>
+                <span class="sub mono" id="recent-count">TOP 10</span>
+              </div>
+              <div id="recent-list" class="recent-list">
+                <div style="padding:16px;font-size:12.5px;color:var(--muted);">正在读取全站集合索引...</div>
+              </div>
+            </div>
+
+            <div class="arch-panel">
+              <div class="arch-panel-hd">
+                <span id="ov-right-title">DAILY STREAK · 每日写作打卡</span>
+                <span class="sub mono" id="streak-week-meta">7 DAYS</span>
+              </div>
+              <div id="ov-widget-streak" class="streak-card">
+                <div class="streak-hero">
+                  <div class="streak-left">
+                    <div id="streak-flame-box" class="streak-flame-box">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12.7 2.3c.4 2.6-.9 4.5-2.3 6.1-1.3 1.5-2.4 3-2.4 5.1 0 2.3 1.8 4.2 4 4.2 2.4 0 4.3-2 4.3-4.6 0-1.9-.9-3.6-2-4.9.3 1.4-.2 2.5-1.1 3.1.1-2.5-.6-5.2-1.8-7.4-.2-.4-.8-.1-.7.4zM12 22c-4.1 0-7.5-3.2-7.5-7.4 0-3.2 1.8-5.7 3.7-7.8 1.5-1.7 3-3.4 3.4-5.9.1-.6.9-.8 1.3-.3 2.5 2.7 4 5.6 4.2 8.2.9 1.2 2.4 3.2 2.4 5.8C19.5 18.8 16.1 22 12 22z"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="streak-count-row">
+                        <span class="streak-num mono" id="streak-num">0</span>
+                        <span class="streak-unit">天连胜</span>
+                      </div>
+                      <div class="streak-sub" id="streak-sub">今天写一篇，点亮你的写作火焰</div>
+                    </div>
+                  </div>
+                  <span id="streak-pill" class="streak-pill mono">今日待写作</span>
+                </div>
+
+                <div id="streak-week" class="streak-week"></div>
+
+                <div id="streak-quote" class="streak-quote-box" title="点击换一句鼓励">
+                  「写下去，就对了。」 —— 史蒂芬·金（Stephen King）
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <button id="streak-write-btn" type="button" class="streak-cta" data-quick-new="posts">
+                    <span>立即写一篇今日博客</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                  <div class="streak-mini-row">
+                    <button type="button" class="streak-mini-btn" data-quick-new="moments">+ 发布时刻</button>
+                    <button type="button" class="streak-mini-btn" data-quick-new="notes">+ 记录语阁</button>
+                    <a href="/" target="_blank" rel="noopener" class="streak-mini-btn">打开前台 ↗</a>
+                  </div>
+                </div>
+              </div>
+
+              <div id="ov-widget-dispatch" class="dispatch-grid hidden">
+                <button type="button" class="dispatch-btn" data-quick-new="posts">
+                  <span class="dispatch-title">+ 新建文章</span>
+                  <span class="dispatch-sub mono">src/content/posts</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-quick-new="moments">
+                  <span class="dispatch-title">+ 发布时刻</span>
+                  <span class="dispatch-sub mono">src/content/moments</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-quick-new="notes">
+                  <span class="dispatch-title">+ 记录语阁</span>
+                  <span class="dispatch-sub mono">src/content/notes</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-quick-new="music">
+                  <span class="dispatch-title">+ 添加音乐</span>
+                  <span class="dispatch-sub mono">src/content/music</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-quick-new="friends">
+                  <span class="dispatch-title">+ 新增友链</span>
+                  <span class="dispatch-sub mono">src/content/friends</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-jump-tab="media">
+                  <span class="dispatch-title">{bootState.mediaBackend === 'r2' ? 'R2 媒体上传' : '媒体库上传'}</span>
+                  <span class="dispatch-sub mono">图片 / 音频 / 歌词</span>
+                </button>
+                <button type="button" class="dispatch-btn" data-jump-tab="config">
+                  <span class="dispatch-title">编辑站点配置</span>
+                  <span class="dispatch-sub mono">src/config.ts</span>
+                </button>
+                <a href="/" target="_blank" rel="noopener" class="dispatch-btn">
+                  <span class="dispatch-title">打开前台站点 ↗</span>
+                  <span class="dispatch-sub mono">Live Preview</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部三列：安全态势 / 运行与存储 / 边缘 KV 缓存运维 -->
+          <div class="ov-infra-grid">
+            <div class="arch-panel">
+              <div class="arch-panel-hd">
+                <span class="hd-label"><svg class="hd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>SECURITY POSTURE · 安全态势</span></span>
+                <span class="sub mono">ZERO-TRUST</span>
+              </div>
+              <div class="kv-table">
+                <div class="kv-row">
+                  <span class="kv-k">密码派生</span>
+                  <span class="kv-v mono ok">PBKDF2-SHA256</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">二步验证 (2FA)</span>
+                  <span class={`kv-v mono ${bootState.totpRequired ? 'ok' : 'warn'}`}>
+                    {bootState.totpRequired ? 'TOTP ARMED' : 'DISABLED'}
+                  </span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">会话凭证</span>
+                  <span class="kv-v mono">HttpOnly · HMAC</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">暴力破解限流</span>
+                  <span class={`kv-v mono ${bootState.kvEnhanced ? 'ok' : ''}`}>
+                    {bootState.kvEnhanced ? 'KV 分布式 (5次/15m)' : '进程内存限流 (5次/15m)'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-panel">
+              <div class="arch-panel-hd">
+                <span class="hd-label"><svg class="hd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="2" width="20" height="8" rx="1"/><rect x="2" y="14" width="20" height="8" rx="1"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg><span>RUNTIME & STORAGE · 运行与存储</span></span>
+                <span class="sub mono">{bootState.platform === 'cloudflare' ? 'CLOUDFLARE' : 'NODE'}</span>
+              </div>
+              <div class="kv-table">
+                <div class="kv-row">
+                  <span class="kv-k">写入后端</span>
+                  <span class="kv-v mono ok">{bootState.storageMode === 'github' ? 'GitHub API' : 'Local FS'}</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">目标仓库</span>
+                  <span class="kv-v mono" id="rt-repo">{bootState.githubRepo || '本地工作区'}</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">{bootState.platform === 'cloudflare' ? 'R2 对象存储' : '本地媒体目录'}</span>
+                  <span class={`kv-v mono ${bootState.mediaBackend !== 'none' ? 'ok' : 'warn'}`}>
+                    {bootState.mediaBackend === 'r2'
+                      ? 'MOUNTED'
+                      : bootState.mediaBackend === 'local'
+                        ? 'public/images/uploads'
+                        : 'UNBOUND'}
+                  </span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">{bootState.kvEnhanced ? 'KV 命名空间' : '本地缓存引擎'}</span>
+                  <span class="kv-v mono ok">
+                    {bootState.kvEnhanced ? bootState.kvBinding : 'LOCAL CACHE'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="arch-panel">
+              <div class="arch-panel-hd">
+                <span class="hd-label"><svg class="hd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>{bootState.kvEnhanced ? 'EDGE KV & CACHE · 边缘缓存' : 'CACHE ENGINE · 本地缓存'}</span></span>
+                <span class="sub mono" id="kv-backend-badge">{bootState.kvEnhanced ? 'CF KV' : 'LOCAL'}</span>
+              </div>
+              <div class="kv-table">
+                <div class="kv-row">
+                  <span class="kv-k">地球灾害遥测</span>
+                  <span class="kv-v mono" id="kv-earth-status">--</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-k">全相册增量索引</span>
+                  <span class="kv-v mono" id="kv-albums-status">--</span>
+                </div>
+              </div>
+              <div class="kv-actions">
+                <button type="button" class="btn" data-sys-action="refresh-earth">刷新地球</button>
+                <button type="button" class="btn" data-sys-action="refresh-albums">增量索引</button>
+                <button type="button" class="btn btn-white" data-sys-action="refresh-all">全量刷新</button>
+              </div>
+              <div id="sys-log" class="sys-log mono">
+                {bootState.kvEnhanced
+                  ? '等待操作指令 · 点击上方按钮可即时刷新 Cloudflare KV'
+                  : '本地持久缓存已就绪 (.quasar-cache) · 点击上方按钮可即时刷新'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+</div>

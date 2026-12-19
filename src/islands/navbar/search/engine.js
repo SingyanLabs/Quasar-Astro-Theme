@@ -179,12 +179,29 @@ export function initSearchEngine(signal) {
     }
   };
 
+  // SolidJS 细粒度结果卡片点击回调（复用 View Transition 与 navigate 跳转）
+  window.addEventListener('quasar:search-select', (ev) => {
+    const url = ev?.detail?.url;
+    if (!url) return;
+    collapseCenterSearch();
+    try {
+      navigate(url);
+    } catch {
+      window.location.href = url;
+    }
+  }, { signal });
+
   const renderResults = (query) => {
-    resultsList.innerHTML = '';
+    const isSolidIsland = Boolean(resultsList?.hasAttribute('data-solid-island'));
     activeIndex = -1;
     const trimmed = query.trim().toLowerCase();
 
     if (!trimmed) {
+      if (isSolidIsland) {
+        window.dispatchEvent(new CustomEvent('quasar:solid-search-query', { detail: { query: '' } }));
+      } else {
+        resultsList.innerHTML = '';
+      }
       clearBtn?.classList.remove('visible');
       closeModal();
       return;
@@ -195,7 +212,9 @@ export function initSearchEngine(signal) {
     if (queryLabel) queryLabel.innerText = `“${query}” 的检索结果`;
 
     if (searchIndex === null) {
-      resultsList.innerHTML = '<li class="modal-empty-state">正在加载全站索引...</li>';
+      if (!isSolidIsland) {
+        resultsList.innerHTML = '<li class="modal-empty-state">正在加载全站索引...</li>';
+      }
       ensureIndexLoaded().then(() => {
         if (!signal.aborted && searchInput.value === query) {
           renderResults(query);
@@ -203,6 +222,13 @@ export function initSearchEngine(signal) {
       });
       return;
     }
+
+    if (isSolidIsland) {
+      window.dispatchEvent(new CustomEvent('quasar:solid-search-query', { detail: { query, index: searchIndex } }));
+      return;
+    }
+
+    resultsList.innerHTML = '';
 
     const matches = searchIndex.filter((item) => {
       if (!item) return false;

@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { SITE_CONFIG, NOTES_CONFIG } from '../config';
 import { getCollection, render } from 'astro:content';
@@ -57,7 +58,41 @@ try {
   description={`${NOTES_CONFIG.tagline}\n${NOTES_CONFIG.subtitle}`}
 >
   <Fragment slot="head">
-    <link rel="preload" as="style" href={serifFontHref} onload="this.onload=null;this.rel='stylesheet'" />
+    <script is:inline define:vars={{ serifFontHref }}>
+      (() => {
+        if (window.__quasarSerifFontLoaded) return;
+        const setNavFontLoading = (active) => {
+          const nav = document.getElementById('quasar-navbar-element');
+          if (nav) nav.classList.toggle('is-font-loading', Boolean(active));
+        };
+        const loadSerif = () => {
+          if (window.__quasarSerifFontLoaded) return;
+          window.__quasarSerifFontLoaded = true;
+          const alreadyReady = document.fonts && typeof document.fonts.check === 'function' && document.fonts.check('900 16px "Noto Serif SC"');
+          if (!alreadyReady) setNavFontLoading(true);
+          const safetyTimer = setTimeout(() => setNavFontLoading(false), 8000);
+          const finish = () => {
+            clearTimeout(safetyTimer);
+            if (document.fonts && document.fonts.ready) {
+              document.fonts.ready.then(() => setNavFontLoading(false)).catch(() => setNavFontLoading(false));
+            } else {
+              setNavFontLoading(false);
+            }
+          };
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = serifFontHref;
+          link.addEventListener('load', finish, { once: true });
+          link.addEventListener('error', () => { clearTimeout(safetyTimer); setNavFontLoading(false); }, { once: true });
+          document.head.appendChild(link);
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', loadSerif, { once: true });
+        } else {
+          loadSerif();
+        }
+      })();
+    </script>
     <noscript><link rel="stylesheet" href={serifFontHref} /></noscript>
   </Fragment>
 

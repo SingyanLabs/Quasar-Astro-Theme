@@ -1,0 +1,46 @@
+---
+const { initialTab = 'overview' } = Astro.props;
+---
+<div data-admin-island="media">
+        <!-- 极简拖拽媒体库（R2 / 本地 public/images/uploads 自适应） -->
+        <div id="tab-media" class:list={["media-wrap", { hidden: initialTab !== "media" }]}>
+          <div id="media-upload-bar">
+            <input id="media-file-input" type="file" multiple class="hidden" />
+            <div id="media-dropzone" class="media-dropzone" role="button" tabindex="0">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <div class="media-drop-title" id="media-drop-title">点击选择文件，或直接拖到这里自动上传</div>
+              <div class="media-drop-sub">支持图片、音频与常规静态资源（单文件 ≤ 25MB），上传后可直接一键复制 Markdown 或链接</div>
+            </div>
+            <div class="media-toolbar">
+              <div class="media-folder-pills" id="media-folder-pills">
+                <span style="font-size:12px;color:var(--subtle);margin-right:2px;">保存分类：</span>
+                <button type="button" class="folder-pill active" data-folder="uploads">默认 uploads</button>
+                <button type="button" class="folder-pill" data-folder="posts">文章 posts</button>
+                <button type="button" class="folder-pill" data-folder="moments">时刻 moments</button>
+                <button type="button" class="folder-pill" data-folder="music">音乐 music</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span id="media-count-label" class="mono" style="font-size:11.5px;color:var(--subtle);"></span>
+                <button id="media-refresh-btn" type="button" class="btn">刷新列表</button>
+              </div>
+            </div>
+          </div>
+          <div id="media-hint" class="card hidden" style="margin-bottom:16px;">
+            当前未检测到 Cloudflare R2 绑定（<code>MEDIA_BUCKET</code> / <code>R2</code>）。在 Cloudflare Dashboard 或 <code>wrangler.toml</code> 绑定后即可直接上传与管理。
+          </div>
+          <div id="media-filter-bar" class="media-filter-bar">
+            <span style="font-size:12px;color:var(--subtle);margin-right:2px;">目录筛选：</span>
+            <button type="button" class="folder-pill active" data-media-prefix="">全部</button>
+            <button type="button" class="folder-pill" data-media-prefix="uploads/">uploads</button>
+            <button type="button" class="folder-pill" data-media-prefix="posts/">posts</button>
+            <button type="button" class="folder-pill" data-media-prefix="moments/">moments</button>
+            <button type="button" class="folder-pill" data-media-prefix="music/">music</button>
+            <button type="button" class="folder-pill" data-media-prefix="earth/">earth</button>
+          </div>
+          <div id="media-grid" class="media-grid"></div>
+          <div id="media-load-more-wrap" class="media-load-more-wrap hidden">
+            <button id="media-load-more-btn" type="button" class="btn">加载更多文件</button>
+          </div>
+        </div>
+
+</div>

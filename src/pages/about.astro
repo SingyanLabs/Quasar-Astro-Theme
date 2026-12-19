@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 // src/pages/about.astro
 import { SITE_CONFIG, ABOUT_CONFIG } from '../config';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -17,34 +18,66 @@ import FloatingDock from '../islands/about/FloatingDock.astro';
 import '../islands/about/style.css';
 ---
 
-<BaseLayout 
+<BaseLayout
   title={`About | ${SITE_CONFIG.title}`}
-  description={`About ${ABOUT_CONFIG.name}, \n${ABOUT_CONFIG.manifesto}`}
+  description={`About ${ABOUT_CONFIG.name} · ${ABOUT_CONFIG.manifesto}`}
 >
-  <!-- 动态注入当前主题色供 CSS 变量使用，保留原设计 -->
+  <link slot="head" rel="preload" as="image" href={SITE_CONFIG.avatar.src} fetchpriority="high" />
   <style is:inline set:html={`
     :root {
       --page-theme-color: ${SITE_CONFIG.themeColor};
     }
   `} />
 
-  <div class="earth-horizon-layer">
-    <Earth transition:persist="earth-canvas" />
+  <div class="earth-horizon-layer" id="about-earth-layer">
+    <Earth transition:persist="earth-canvas" deferMs={4000} />
   </div>
 
-  <!-- 根视口：利用 dataset 将配置项安全地传给客户端 JS，减轻服务端负担 -->
-  <section class="about-cinematic-viewport opacity-0" id="about-viewport" aria-label="关于我">
-    <StageCapabilities />
-    <StageMosaic />
-    <StageDeepdive />
-    <StageRetirement />
-    <StageTechStack />
-    <StageContact />
+  <!-- 连续滚动电影级叙事跑道：通过滚动无缝联动 6 大模块与 3D 地球地平线 -->
+  <section class="about-cinematic-viewport" id="about-viewport" aria-label="关于我">
+    <div class="about-scroll-runway" id="about-scroll-runway">
+      <div class="about-sticky-stage" id="about-sticky-stage">
+        <StageCapabilities />
+        <StageMosaic />
+        <StageDeepdive />
+        <StageRetirement />
+        <StageTechStack />
+        <StageContact />
+
+        <!-- 首屏轻提示：开始滚动后自动淡出 -->
+        <div class="about-scroll-cue" id="about-scroll-cue" aria-hidden="true">
+          <span class="scroll-cue-label">SCROLL TO EXPLORE</span>
+          <span class="scroll-cue-line"></span>
+        </div>
+
+        <!-- 右侧章节轨道进度指示器 -->
+        <aside class="about-scroll-rail" id="about-scroll-rail" aria-label="章节滚动进度">
+          <div class="rail-index" id="about-rail-index">01 / 06</div>
+          <div class="rail-track">
+            <div class="rail-fill" id="about-rail-fill"></div>
+          </div>
+          <div class="rail-ticks">
+            {ABOUT_CONFIG.dockLabels.map((item, idx) => (
+              <button
+                type="button"
+                class={idx === 0 ? 'rail-tick active' : 'rail-tick'}
+                data-target={item.target}
+                data-index={idx}
+                aria-label={`跳转到 ${item.label}`}
+                title={item.label}
+              >
+                <span class="rail-tick-dot"></span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      </div>
+    </div>
+
     <FloatingDock />
   </section>
 </BaseLayout>
 
-<!-- 使用 ES Module 相对路径导入，打包时 Vite 会自动将其打包输出并正确关联路径 -->
 <script>
   import '../islands/about/engine.js';
 </script>

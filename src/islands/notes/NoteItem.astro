@@ -16,6 +16,9 @@ interface Props {
 const { item, index, focusState = '' } = Astro.props;
 const Content = item?.Content;
 const displayQuote = item?.quote || item?.title || '';
+const rawTitle = (item?.title || '').trim();
+const hasWorkTitle = Boolean(rawTitle && rawTitle.toUpperCase() !== 'N/A');
+const authorName = (item?.author || '').trim();
 const noteHref = `/notes/${encodeURIComponent(item?.id || '')}`;
 const folioNumber = String(index + 1).padStart(2, '0');
 const stateClass =
@@ -33,7 +36,7 @@ const stateClass =
   data-id={item?.id}
   data-title={item?.title}
   data-quote={displayQuote}
-  data-author={item?.author || ''}
+  data-author={authorName}
   data-category={item?.category || '未分类'}
   data-index={index}
   style={`--stagger: ${index + 3};`}
@@ -45,22 +48,20 @@ const stateClass =
 
     <div class="item-main">
       <div class="item-top-row">
-        <span class="tag-star" aria-hidden="true">✦</span>
         <span class="category-tag">{item?.category || '摘录'}</span>
       </div>
 
       <div class="quote-wrapper">
-        <span class="bg-quote-mark" aria-hidden="true">“</span>
         <p class="item-quote">{displayQuote}</p>
       </div>
 
       <div class="item-sub-meta">
         <span class="meta-dash" aria-hidden="true">——</span>
-        <span class="item-title">《{item?.title}》</span>
-        {item?.author && (
+        {hasWorkTitle && <span class="item-title">《{rawTitle}》</span>}
+        {authorName && (
           <span class="item-author">
-            <span class="dot-sep">·</span>
-            {item.author}
+            {hasWorkTitle && <span class="dot-sep">·</span>}
+            {authorName}
           </span>
         )}
       </div>
@@ -78,8 +79,6 @@ const stateClass =
     <div class="item-expanded-inner">
       <div class="book-divider" aria-hidden="true">
         <span class="divider-line"></span>
-        <span class="divider-star">✦</span>
-        <span class="divider-line"></span>
       </div>
 
       <div class="book-article">
@@ -88,7 +87,7 @@ const stateClass =
 
       <div class="bottom-back-bar">
         <button class="back-link-btn js-close" type="button">
-          <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
           <span>返回语阁目录</span>

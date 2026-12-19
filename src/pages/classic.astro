@@ -1,0 +1,1632 @@
+---
+import { getCollection, render } from 'astro:content';
+import {
+  SITE_CONFIG,
+  NAVBAR_CONFIG,
+  POSTS_CONFIG,
+  NOTES_CONFIG,
+  ALBUMS_CONFIG,
+  FRIENDS_CONFIG,
+  ABOUT_CONFIG,
+} from '../config.ts';
+
+const allPosts = (await getCollection('posts'))
+  .filter((p) => !p.data.draft)
+  .sort((a, b) => {
+    const da = a.data.pubDate ? new Date(a.data.pubDate).getTime() : 0;
+    const db = b.data.pubDate ? new Date(b.data.pubDate).getTime() : 0;
+    return db - da;
+  });
+
+const renderedPosts = await Promise.all(
+  allPosts.map(async (post) => {
+    const { Content } = await render(post);
+    return { post, Content };
+  })
+);
+
+const allNotes = (await getCollection('notes')).slice(0, 24);
+const allMoments = (await getCollection('moments')).sort((a, b) =>
+  String(b.data.time || '').localeCompare(String(a.data.time || ''))
+);
+const allMusic = (await getCollection('music')).map((m) => ({
+  id: m.id,
+  title: m.data.title || m.id,
+  artist: m.data.artist || '未知歌手',
+  album: m.data.album || '',
+  audioUrl: m.data.audioUrl || '',
+  lyricUrl: m.data.lyricUrl || '',
+  coverUrl: m.data.coverUrl || '',
+}));
+const allFriends = (await getCollection('friends')).sort(
+  (a, b) => (a.data.order ?? 99) - (b.data.order ?? 99)
+);
+
+const themeColor = SITE_CONFIG.themeColor || '#015EFB';
+const rawAvatarSrc = SITE_CONFIG.avatar?.src || '/pwa-192.png';
+const classicAvatarSrc =
+/\.webp(\?|$)/i.test(rawAvatarSrc)
+      ? `/cdn-cgi/image/width=160,fit=scale-down,quality=90,format=jpeg,onerror=redirect${rawAvatarSrc.startsWith('/') ? rawAvatarSrc : '/' + rawAvatarSrc}`
+      : rawAvatarSrc;
+
+const getNavLabel = (url: string, fallback: string) =>
+  NAVBAR_CONFIG.navItems.find((item) => item.url === url)?.label || fallback;
+
+const cleanText = (s?: string) =>
+  String(s || '')
+    .replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '')
+    .trim();
+
+function formatDate(d?: Date) {
+  if (!d) return '';
+  const dt = new Date(d);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function stripMarkdown(md?: string, maxLen = 160) {
+  if (!md) return '';
+  const plain = String(md)
+    .replace(/```[\s\S]*?```/g, '[代码]')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '[图片]')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > maxLen ? plain.slice(0, maxLen) + '...' : plain;
+}
+
+function getUniqueMomentBody(title: string, subtitle: string, body?: string) {
+  if (!body) return '';
+  const norm = (str: string) => str.replace(/[\s\u200B-\u200D\uFEFF]/g, '');
+  const cleanBody = stripMarkdown(body, 260);
+  const normBody = norm(cleanBody);
+  const normHeader = norm(`${title}${subtitle}`);
+  if (!normBody || normHeader.includes(normBody) || normBody === normHeader) return '';
+  return cleanBody;
+}
+
+const cleanMosaic = (ABOUT_CONFIG.mosaicMatrix || []).map((item) => ({
+  title: cleanText(item.title),
+  tag: item.tag,
+}));
+
+const contactPairs: Array<typeof ABOUT_CONFIG.contact.links> = [];
+const allContacts = ABOUT_CONFIG.contact?.links || [];
+for (let i = 0; i < allContacts.length; i += 2) {
+  contactPairs.push(allContacts.slice(i, i + 2));
+}
+
+const primaryEmail = (FRIENDS_CONFIG.exchange?.link || '').replace(/^mailto:/i, '').trim();
+const safeInlineJson = (v: unknown) =>
+  JSON.stringify(v)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+const quotesJson = safeInlineJson(SITE_CONFIG.quotes || []);
+const momentsPayload = allMoments.map((m) => ({
+  title: m.data.title || '',
+  subtitle: m.data.subtitle || '',
+  time: m.data.time || '',
+  location: m.data.location || '',
+  extraBody: getUniqueMomentBody(m.data.title, m.data.subtitle, m.body),
+  images: m.data.images || [],
+  likeCount: (m.data.likes || []).length,
+  comments: (m.data.comments || []).slice(0, 6),
+}));
+const momentsJson = safeInlineJson(momentsPayload);
+const musicJson = safeInlineJson(allMusic);
+const startDateStr = ABOUT_CONFIG.retirement?.startDate || '2006-08-21T00:00:00';
+const targetDateStr = ABOUT_CONFIG.retirement?.targetDate || '2069-08-21T00:00:00';
+const targetDateShort = targetDateStr.split('T')[0];
+
+const logoWord = SITE_CONFIG.logo || 'Quasar';
+const logoChars = Array.from(logoWord);
+const firstIIndex = logoChars.findIndex((c) => c === 'i');
+---
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, follow" />
+  <meta name="description" content={`${SITE_CONFIG.title} · 经典版 · ${cleanText(SITE_CONFIG.subtitle)}`} />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <title>{SITE_CONFIG.title} · 经典版</title>
+  <style is:global>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      padding: 16px 0 40px 0;
+      background-color: #f1f3f6;
+      color: #1f2329;
+      font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.75;
+      transition: background-color 0.28s ease, color 0.28s ease;
+    }
+    a { color: #015efb; text-decoration: none; transition: color 0.18s ease; }
+    a:hover { color: #003ea8; text-decoration: underline; }
+    img { border: 0; }
+
+    /* 经典版低配 Intro 进场动效 */
+    @-ms-keyframes ieIntroWordIn {
+      0% { opacity: 0; -ms-transform: translateY(14px); transform: translateY(14px); }
+      100% { opacity: 1; -ms-transform: translateY(0); transform: translateY(0); }
+    }
+    @keyframes ieIntroWordIn {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @-ms-keyframes ieDotDrop {
+      0% { opacity: 0; -ms-transform: translateY(-28px) scale(0.6); transform: translateY(-28px) scale(0.6); }
+      70% { opacity: 1; -ms-transform: translateY(2px) scale(1.06); transform: translateY(2px) scale(1.06); }
+      100% { opacity: 1; -ms-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
+    }
+    @keyframes ieDotDrop {
+      0% { opacity: 0; transform: translateY(-28px) scale(0.6); }
+      70% { opacity: 1; transform: translateY(2px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @-ms-keyframes slideFromRight {
+      0% { opacity: 0; -ms-transform: translateX(16px); transform: translateX(16px); }
+      100% { opacity: 1; -ms-transform: translateX(0); transform: translateX(0); }
+    }
+    @keyframes slideFromRight {
+      0% { opacity: 0; transform: translateX(16px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @-ms-keyframes slideFromLeft {
+      0% { opacity: 0; -ms-transform: translateX(-16px); transform: translateX(-16px); }
+      100% { opacity: 1; -ms-transform: translateX(0); transform: translateX(0); }
+    }
+    @keyframes slideFromLeft {
+      0% { opacity: 0; transform: translateX(-16px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes lbFadeIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    #ie-intro-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #030303;
+      z-index: 9999;
+      display: table;
+      opacity: 1;
+      transition: opacity 0.42s ease;
+    }
+    #ie-intro-overlay.ie-intro-hide { opacity: 0; pointer-events: none; }
+    .ie-intro-cell { display: table-cell; vertical-align: middle; text-align: center; }
+    .ie-intro-word {
+      display: inline-block;
+      font-size: 54px;
+      font-weight: bold;
+      letter-spacing: -1px;
+      color: #ffffff;
+      animation: ieIntroWordIn 0.45s ease both;
+    }
+    .ie-intro-i { position: relative; display: inline-block; }
+    .ie-intro-dot {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      margin-left: -6px;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background-color: #015efb;
+      animation: ieDotDrop 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+    }
+    .ie-intro-sub {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #8892a4;
+      letter-spacing: 1px;
+      animation: ieIntroWordIn 0.45s ease 0.35s both;
+    }
+
+    /* 保留经典远古居中纸面与留白比例 */
+    .sheet {
+      width: 92%;
+      max-width: 1020px;
+      min-width: 300px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border: 1px solid #d9e0ea;
+      border-top: 3px solid #015efb;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .notice-bar {
+      background-color: #fbfcfe;
+      border-bottom: 1px solid #e6ebf2;
+      padding: 7px 22px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .notice-right { float: right; }
+    .notice-link { color: #475569; margin-left: 14px; cursor: pointer; }
+    .notice-link:hover { color: #015efb; text-decoration: none; }
+
+    .masthead {
+      padding: 20px 26px 16px 26px;
+      border-bottom: 1px solid #e6ebf2;
+      background-color: #ffffff;
+    }
+    .brand-mark {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background-color: #015efb;
+      border-radius: 2px;
+      margin-right: 9px;
+      vertical-align: middle;
+    }
+    .site-title {
+      margin: 0;
+      display: inline;
+      font-size: 22px;
+      font-weight: bold;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+      vertical-align: middle;
+    }
+    .edition-mark {
+      display: inline-block;
+      margin-left: 10px;
+      padding: 1px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      font-size: 11px;
+      color: #64748b;
+      vertical-align: middle;
+    }
+    .site-sub { margin: 6px 0 0 0; font-size: 13px; color: #64748b; }
+
+    /* 顶部 Nav：平滑滑动底线 + 右侧 RSS / Sitemap */
+    .nav-strip {
+      position: relative;
+      padding: 0 20px;
+      background-color: #fafbfd;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .nav-item {
+      display: inline-block;
+      padding: 11px 16px 10px 16px;
+      margin-right: 2px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #475569;
+      cursor: pointer;
+      transition: color 0.2s ease;
+    }
+    .nav-item:hover { color: #015efb; text-decoration: none; }
+    .nav-item-active { color: #015efb; }
+    .nav-sep {
+      display: inline-block;
+      color: #cbd5e1;
+      margin: 0 4px;
+      font-size: 12px;
+      vertical-align: middle;
+    }
+    .nav-ext {
+      display: inline-block;
+      padding: 11px 12px 10px 12px;
+      font-size: 13px;
+      color: #64748b;
+      transition: color 0.2s ease;
+    }
+    .nav-ext:hover { color: #015efb; text-decoration: none; }
+    #nav-slider {
+      position: absolute;
+      bottom: 0;
+      left: 20px;
+      width: 68px;
+      height: 2px;
+      background-color: #015efb;
+      transition: left 0.28s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .layout-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    .col-side {
+      width: 248px;
+      vertical-align: top;
+      padding: 20px 18px;
+      background-color: #fafbfd;
+      border-right: 1px solid #e6ebf2;
+      word-wrap: break-word;
+    }
+    .col-main {
+      vertical-align: top;
+      padding: 24px 32px 34px 32px;
+      background-color: #ffffff;
+      overflow: hidden;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .side-section { margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid #e6ebf2; }
+    .side-section:last-child { border-bottom: 0; margin-bottom: 0; }
+    .side-head {
+      font-size: 12px;
+      font-weight: bold;
+      color: #0f172a;
+      margin: 0 0 10px 0;
+      padding-left: 8px;
+      border-left: 3px solid #015efb;
+      line-height: 1.2;
+    }
+    .avatar-pic {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      border: 1px solid #dbe2ec;
+      display: block;
+      margin-bottom: 10px;
+    }
+    .side-bio { font-size: 12px; color: #475569; margin: 6px 0 10px 0; line-height: 1.65; }
+    .quote-text { font-size: 12px; color: #334155; margin: 0 0 8px 0; line-height: 1.65; transition: opacity 0.2s ease; }
+    .mini-btn {
+      display: inline-block;
+      padding: 3px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background-color: #ffffff;
+      color: #475569;
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+    .mini-btn:hover { border-color: #015efb; color: #015efb; text-decoration: none; }
+    .friend-ul { margin: 0; padding-left: 16px; font-size: 12px; }
+    .friend-ul li { margin-bottom: 5px; }
+
+    .tab-panel { display: none; }
+    .tab-panel-active { display: block; }
+    .tab-slide-right { animation: slideFromRight 0.26s ease both; }
+    .tab-slide-left { animation: slideFromLeft 0.26s ease both; }
+
+    .col-heading {
+      margin: 0 0 16px 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 18px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+    .col-heading span { font-size: 12px; font-weight: normal; color: #64748b; margin-left: 8px; }
+
+    .post-row { padding: 15px 0; border-bottom: 1px solid #edf1f7; }
+    .post-row-title { font-size: 16px; font-weight: bold; color: #0f172a; margin-bottom: 4px; word-wrap: break-word; }
+    .post-row-title a { color: #0f172a; }
+    .post-row-title a:hover { color: #015efb; text-decoration: none; }
+    .post-row-meta { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+    .cat-tag { display: inline-block; padding: 0 6px; background-color: #eef4ff; color: #015efb; border-radius: 3px; font-size: 11px; }
+    .post-row-excerpt { margin: 0; font-size: 13px; color: #475569; word-wrap: break-word; }
+    .post-row-ops { margin-top: 8px; font-size: 12px; }
+    .read-link { font-weight: bold; color: #015efb; }
+    .sub-link { color: #64748b; font-size: 12px; }
+    .muted { font-size: 12px; font-weight: normal; color: #64748b; }
+
+    .quote-block { margin: 6px 0 8px 0; padding: 8px 12px; border-left: 3px solid #015efb; background-color: #f8fafd; color: #1e293b; font-size: 13px; }
+    .moment-interact { margin-top: 10px; padding: 8px 12px; background-color: #f7f9fc; border: 1px solid #e6ebf2; border-radius: 4px; font-size: 12px; color: #475569; }
+    .moment-likes { color: #015efb; font-weight: bold; margin-bottom: 4px; }
+    .moment-comment { padding: 2px 0; line-height: 1.55; }
+    .moment-comment strong { color: #1e293b; }
+
+    /* 文章阅读器 */
+    .reader-article { animation: slideFromRight 0.24s ease both; max-width: 960px; overflow: hidden; }
+    .reader-nav { padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid #e6ebf2; }
+    .btn-back { display: inline-block; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 4px; background-color: #fafbfd; color: #334155; font-size: 12px; font-weight: bold; }
+    .btn-back:hover { border-color: #015efb; color: #015efb; text-decoration: none; }
+    .reader-title { margin: 0 0 6px 0; font-size: 21px; font-weight: bold; color: #0f172a; line-height: 1.4; word-wrap: break-word; }
+    .reader-meta { font-size: 12px; color: #64748b; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px dashed #e2e8f0; }
+    .reader-body { font-size: 14px; color: #262b33; line-height: 1.85; max-width: 100%; overflow-wrap: break-word; word-wrap: break-word; }
+    .reader-body h1, .reader-body h2, .reader-body h3 { margin: 22px 0 10px 0; font-size: 16px; font-weight: bold; color: #0f172a; border-left: 3px solid #015efb; padding-left: 9px; line-height: 1.4; }
+    .reader-body h4, .reader-body h5, .reader-body h6 { margin: 16px 0 8px 0; font-size: 14px; font-weight: bold; color: #1e293b; }
+    .reader-body p { margin: 0 0 12px 0; }
+    .reader-body a { word-break: break-all; }
+    .reader-body strong { color: #0f172a; }
+    .reader-body em { font-style: italic; color: #334155; }
+    .reader-body del { color: #94a3b8; }
+    .reader-body hr { border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0; }
+    .reader-body ul, .reader-body ol { margin: 6px 0 14px 0; padding-left: 22px; }
+    .reader-body li { margin-bottom: 5px; }
+    .reader-body li > ul, .reader-body li > ol { margin-top: 4px; margin-bottom: 4px; }
+    .reader-body blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid #015efb; background-color: #f7f9fc; color: #475569; }
+    .reader-body blockquote p:last-child { margin-bottom: 0; }
+    .reader-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+    .reader-body th, .reader-body td { border: 1px solid #d9e1ec; padding: 7px 10px; text-align: left; }
+    .reader-body th { background-color: #f4f7fb; color: #0f172a; font-weight: bold; }
+    .reader-body pre { max-width: 100%; overflow-x: auto; background-color: #f4f6fa; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px 12px; font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.55; color: #1e293b; margin: 12px 0; }
+    .reader-body pre code { background: none; padding: 0; color: inherit; }
+    .reader-body code { background-color: #f1f5f9; padding: 1px 5px; border-radius: 3px; font-family: Consolas, "Courier New", monospace; font-size: 12px; color: #015efb; word-break: break-all; }
+    .reader-body img { max-width: 100%; height: auto; border-radius: 4px; border: 1px solid #e2e8f0; margin: 8px 0; }
+    .reader-footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid #e6ebf2; }
+
+    /* 音乐播放器 */
+    .music-deck { border: 1px solid #dce3ee; border-radius: 6px; background-color: #fafbfd; padding: 16px; margin-bottom: 16px; }
+    .music-top-tbl { width: 100%; border-collapse: collapse; }
+    .music-cov-cell { width: 92px; vertical-align: top; }
+    .music-cov { width: 80px; height: 80px; border-radius: 6px; border: 1px solid #d5dfec; background-color: #e6ebf2; display: block; }
+    .music-cur-title { font-size: 16px; font-weight: bold; color: #0f172a; margin: 0 0 3px 0; }
+    .music-cur-sub { font-size: 12px; color: #64748b; margin: 0 0 10px 0; }
+    .music-audio { width: 100%; height: 34px; margin-top: 4px; }
+    .music-ctrl-row { margin-top: 8px; }
+    .music-lrc-box { margin-top: 12px; padding: 10px 14px; background-color: #ffffff; border: 1px solid #e6ebf2; border-left: 3px solid #015efb; border-radius: 4px; font-size: 13px; color: #0f172a; min-height: 44px; }
+    .music-lrc-next { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .track-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #edf1f7; }
+    .track-item { padding: 9px 10px; border-bottom: 1px solid #edf1f7; cursor: pointer; font-size: 13px; transition: background-color 0.15s ease; }
+    .track-item:hover { background-color: #f4f7fc; }
+    .track-item-active { background-color: #eef4ff; color: #015efb; font-weight: bold; }
+
+    /* 现代化最短列优先瀑布流相册（IE 9-11 原生兼容） */
+    .masonry-wrap {
+      width: 100%;
+      font-size: 0;
+      margin: 8px -5px 0 -5px;
+    }
+    .masonry-col {
+      display: inline-block;
+      vertical-align: top;
+      padding: 0 5px;
+      font-size: 13px;
+    }
+    .masonry-card {
+      position: relative;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      overflow: hidden;
+      background-color: #eef1f6;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      cursor: pointer;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .masonry-card:hover {
+      border-color: #015efb;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      -ms-transform: translateY(-2px);
+      transform: translateY(-2px);
+    }
+    .masonry-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+    .masonry-card:hover .masonry-img {
+      -ms-transform: scale(1.03);
+      transform: scale(1.03);
+    }
+    .masonry-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 20px 10px 8px 10px;
+      background-image: -ms-linear-gradient(top, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.68) 100%);
+      background-image: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.68) 100%);
+      color: #ffffff;
+      font-size: 11px;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .masonry-card:hover .masonry-overlay { opacity: 1; }
+    .masonry-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: bold;
+    }
+    .btn-load-more {
+      display: inline-block;
+      padding: 8px 24px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background-color: #ffffff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+    }
+    .btn-load-more:hover {
+      border-color: #015efb;
+      color: #015efb;
+      background-color: #f3f7ff;
+      text-decoration: none;
+    }
+
+    /* 时刻配图经典九宫格 / 单图排版 */
+    .moment-photos {
+      margin-top: 10px;
+      font-size: 0;
+      max-width: 420px;
+    }
+    .moment-photo-wrap {
+      display: inline-block;
+      width: 31.3%;
+      margin: 0 2% 8px 0;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      background-color: #eef1f6;
+      cursor: pointer;
+      vertical-align: top;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .moment-photo-wrap:hover {
+      border-color: #015efb;
+      -ms-transform: translateY(-1px);
+      transform: translateY(-1px);
+    }
+    .moment-photo-wrap-single {
+      width: auto;
+      max-width: 280px;
+    }
+    .moment-photo-img {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      display: block;
+    }
+    .moment-photo-wrap-single .moment-photo-img {
+      width: 100%;
+      height: auto;
+      max-height: 280px;
+    }
+
+    /* 极简画廊 Lightbox 灯箱（仅保留拍摄时间与关闭，无左右切换与原图代理） */
+    #classic-lightbox {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(8, 11, 18, 0.90);
+      z-index: 9998;
+      animation: lbFadeIn 0.2s ease both;
+    }
+    .lb-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: table;
+      padding: 28px 20px;
+    }
+    .lb-stage-cell {
+      display: table-cell;
+      vertical-align: middle;
+      text-align: center;
+    }
+    .lb-card {
+      display: inline-block;
+      max-width: 92%;
+      text-align: center;
+    }
+    #lb-img {
+      max-width: 88vw;
+      max-height: 76vh;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      background-color: #111622;
+      display: block;
+      margin: 0 auto;
+      transition: opacity 0.2s ease;
+    }
+    .lb-footer {
+      display: inline-block;
+      margin-top: 14px;
+      padding: 6px 10px 6px 16px;
+      border-radius: 999px;
+      background-color: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 24px;
+    }
+    .lb-date {
+      display: inline-block;
+      vertical-align: middle;
+      color: #f1f5f9;
+      letter-spacing: 0.3px;
+    }
+    .lb-close {
+      display: inline-block;
+      width: 24px;
+      height: 24px;
+      line-height: 22px;
+      text-align: center;
+      margin-left: 12px;
+      border-radius: 50%;
+      background-color: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 16px;
+      cursor: pointer;
+      vertical-align: middle;
+      transition: background-color 0.2s ease;
+    }
+    .lb-close:hover { background-color: #ef4444; color: #ffffff; text-decoration: none; }
+
+    /* 关于我 */
+    .about-block { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #edf1f7; }
+    .about-block:last-child { border-bottom: 0; margin-bottom: 0; }
+    .about-subhead { margin: 0 0 10px 0; font-size: 15px; font-weight: bold; color: #0f172a; }
+    .about-subhead span { font-size: 12px; font-weight: normal; color: #64748b; margin-left: 6px; }
+    .manifesto { margin: 0 0 14px 0; padding: 12px 16px; background-color: #f6f9ff; border-left: 3px solid #015efb; font-size: 15px; font-weight: bold; color: #0f172a; }
+    .skill-tbl { width: 100%; border-collapse: collapse; }
+    .skill-tbl td { width: 33.3%; border: 1px solid #e2e8f0; padding: 10px 12px; background-color: #fafbfd; transition: background-color 0.2s ease; }
+    .skill-tbl td:hover { background-color: #f0f6ff; }
+    .sk-en { font-size: 13px; font-weight: bold; color: #0f172a; }
+    .sk-cn { font-size: 12px; color: #015efb; margin-top: 2px; }
+    .vibe-item { display: inline-block; padding: 4px 10px; margin: 0 6px 7px 0; border: 1px solid #dce3ee; border-radius: 4px; background-color: #ffffff; font-size: 12px; color: #1e293b; transition: border-color 0.18s ease, transform 0.18s ease; }
+    .vibe-item:hover { border-color: #015efb; -ms-transform: translateY(-1px); transform: translateY(-1px); }
+    .vibe-en { color: #94a3b8; font-size: 11px; margin-left: 5px; }
+    .pillar-item { margin-bottom: 12px; padding-left: 12px; border-left: 2px solid #cbd5e1; transition: border-color 0.2s ease; }
+    .pillar-item:hover { border-left-color: #015efb; }
+    .pillar-name { font-size: 14px; font-weight: bold; color: #0f172a; margin-bottom: 3px; }
+    .pillar-text { margin: 0; font-size: 13px; color: #475569; }
+    .cd-tbl { width: 100%; border-collapse: separate; border-spacing: 8px 0; margin: 10px -8px; }
+    .cd-tbl td { width: 25%; border: 1px solid #dce3ee; border-radius: 5px; background-color: #fafbfd; padding: 10px 6px; text-align: center; }
+    .cd-val { font-family: Consolas, "Courier New", monospace; font-size: 22px; font-weight: bold; color: #015efb; }
+    .cd-lbl { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .bar-track { width: 100%; height: 6px; background-color: #e6ebf2; border-radius: 3px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 6px; width: 25%; background-color: #015efb; transition: width 0.6s ease; }
+    .stack-tbl { width: 100%; border-collapse: separate; border-spacing: 10px 0; margin: 0 -10px; }
+    .stack-tbl td { width: 50%; vertical-align: top; border: 1px solid #e2e8f0; border-radius: 5px; background-color: #fafbfd; padding: 12px 14px; }
+    .contact-tbl { width: 100%; border-collapse: separate; border-spacing: 8px 8px; margin: -4px -8px; }
+    .contact-tbl td { width: 50%; }
+    .contact-link { display: block; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 4px; background-color: #fafbfd; transition: border-color 0.18s ease, background-color 0.18s ease; }
+    .contact-link:hover { border-color: #015efb; background-color: #f3f7ff; text-decoration: none; }
+    .contact-link strong { color: #0f172a; font-size: 13px; margin-right: 8px; }
+    .contact-link span { color: #64748b; font-size: 12px; }
+
+    .foot-bar { background-color: #fafbfd; border-top: 1px solid #e6ebf2; padding: 12px 20px; font-size: 12px; color: #64748b; text-align: center; }
+
+    /* 深色阅读模式 */
+    body.dark-paper { background-color: #14161a; color: #d8dee9; }
+    body.dark-paper .sheet, body.dark-paper .masthead, body.dark-paper .col-main { background-color: #1c1f26; border-color: #2c323f; }
+    body.dark-paper .notice-bar, body.dark-paper .nav-strip, body.dark-paper .col-side, body.dark-paper .foot-bar { background-color: #171a20; border-color: #2c323f; }
+    body.dark-paper .site-title, body.dark-paper .side-head, body.dark-paper .col-heading,
+    body.dark-paper .post-row-title, body.dark-paper .post-row-title a, body.dark-paper .reader-title,
+    body.dark-paper .about-subhead, body.dark-paper .manifesto, body.dark-paper .sk-en,
+    body.dark-paper .pillar-name, body.dark-paper .contact-link strong, body.dark-paper .moment-comment strong,
+    body.dark-paper .music-cur-title, body.dark-paper .music-lrc-box,
+    body.dark-paper .reader-body h1, body.dark-paper .reader-body h2, body.dark-paper .reader-body h3,
+    body.dark-paper .reader-body h4, body.dark-paper .reader-body strong, body.dark-paper .reader-body th { color: #f1f5f9; }
+    body.dark-paper .post-row-excerpt, body.dark-paper .side-bio, body.dark-paper .quote-text,
+    body.dark-paper .reader-body, body.dark-paper .pillar-text, body.dark-paper .moment-interact { color: #a7b4c8; }
+    body.dark-paper .post-row, body.dark-paper .side-section, body.dark-paper .about-block,
+    body.dark-paper .reader-nav, body.dark-paper .track-item { border-color: #2a303c; }
+    body.dark-paper .skill-tbl td, body.dark-paper .vibe-item, body.dark-paper .cd-tbl td,
+    body.dark-paper .stack-tbl td, body.dark-paper .contact-link, body.dark-paper .btn-back,
+    body.dark-paper .mini-btn, body.dark-paper .quote-block, body.dark-paper .manifesto,
+    body.dark-paper .moment-interact, body.dark-paper .music-deck, body.dark-paper .music-lrc-box,
+    body.dark-paper .masonry-card, body.dark-paper .btn-load-more, body.dark-paper .reader-body blockquote,
+    body.dark-paper .reader-body pre, body.dark-paper .reader-body th { background-color: #232833; border-color: #323949; color: #cbd5e1; }
+    body.dark-paper .reader-body td, body.dark-paper .reader-body hr { border-color: #323949; }
+    body.dark-paper .reader-body code { background-color: #252d3d; color: #7db4ff; }
+    body.dark-paper .cat-tag, body.dark-paper .track-item-active { background-color: #1a2c50; color: #7db4ff; }
+    body.dark-paper .track-item:hover { background-color: #232a38; }
+
+    @media screen and (max-width: 760px) {
+      body { padding: 0 0 28px 0; }
+      .sheet { width: 100%; border-radius: 0; border-left: 0; border-right: 0; }
+      .layout-table { table-layout: auto; }
+      .layout-table, .layout-table tr, .col-side, .col-main { display: block; width: 100%; }
+      .col-side { border-right: 0; border-bottom: 1px solid #e6ebf2; }
+      .col-main { padding: 18px 16px 24px 16px; }
+      .stack-tbl, .stack-tbl tr, .stack-tbl td { display: block; width: 100%; margin: 0 0 8px 0; }
+      .moment-photos { max-width: 100%; }
+      .moment-photo-img { height: 96px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 经典版低配 Intro 进场动画 -->
+  <div id="ie-intro-overlay" aria-hidden="true">
+    <div class="ie-intro-cell">
+      <div class="ie-intro-word">
+        {logoChars.map((ch, i) =>
+          i === firstIIndex ? (
+            <span class="ie-intro-i">&#305;<span class="ie-intro-dot" style={`background-color:${themeColor};`}></span></span>
+          ) : (
+            <span>{ch}</span>
+          )
+        )}
+      </div>
+      <div class="ie-intro-sub">{cleanText(SITE_CONFIG.subtitle)}</div>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="notice-bar">
+      <span id="ie-detect-text">经典版</span>
+      <span class="notice-right">
+        <a href="#intro" class="notice-link" onclick="replayIntro(); return false;">重播入场</a>
+        <a href="#dark" class="notice-link" id="paper-mode-btn" onclick="togglePaperMode(); return false;">深色阅读</a>
+        <a href="/?modern=1" class="notice-link">星河版 &raquo;</a>
+      </span>
+    </div>
+
+    <div class="masthead">
+      <span class="brand-mark" style={`background-color:${themeColor};`}></span>
+      <h1 class="site-title">{SITE_CONFIG.title}</h1>
+      <span class="edition-mark">经典版</span>
+      <p class="site-sub">{cleanText(SITE_CONFIG.subtitle)} &mdash; {SITE_CONFIG.bioTitle}</p>
+    </div>
+
+    <div class="nav-strip" id="nav-strip">
+      <a href="#posts" id="tab-btn-posts" class="nav-item nav-item-active" onclick="switchTab('posts'); return false;">{getNavLabel('/posts', '文章')} ({allPosts.length})</a>
+      <a href="#music" id="tab-btn-music" class="nav-item" onclick="switchTab('music'); return false;">{getNavLabel('/music', '音乐')} ({allMusic.length})</a>
+      <a href="#albums" id="tab-btn-albums" class="nav-item" onclick="switchTab('albums'); return false;">{getNavLabel('/albums', '相册')}</a>
+      <a href="#moments" id="tab-btn-moments" class="nav-item" onclick="switchTab('moments'); return false;">{getNavLabel('/moments', '时刻')} ({allMoments.length})</a>
+      <a href="#notes" id="tab-btn-notes" class="nav-item" onclick="switchTab('notes'); return false;">{getNavLabel('/notes', '语阁')} ({allNotes.length})</a>
+      <a href="#about" id="tab-btn-about" class="nav-item" onclick="switchTab('about'); return false;">{getNavLabel('/about', '关于')}</a>
+      <span class="nav-sep">|</span>
+      <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="nav-ext">RSS</a>
+      <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" class="nav-ext">Sitemap</a>
+      <div id="nav-slider" style={`background-color:${themeColor};`}></div>
+    </div>
+
+    <table class="layout-table" cellspacing="0" cellpadding="0">
+      <tr>
+        <td class="col-side">
+          <div class="side-section">
+            <div class="side-head">{SITE_CONFIG.bioHeader}</div>
+            <img
+              src={classicAvatarSrc}
+              alt={SITE_CONFIG.avatar?.alt || SITE_CONFIG.logo}
+              class="avatar-pic"
+              width="64"
+              height="64"
+              onerror="this.onerror=null;this.src='/pwa-192.png';"
+            />
+            <div><strong>{SITE_CONFIG.logo}</strong></div>
+            <p class="side-bio">{SITE_CONFIG.bioDesc}</p>
+            {primaryEmail && <div style="font-size:12px;"><a href={FRIENDS_CONFIG.exchange.link}>{primaryEmail}</a></div>}
+          </div>
+
+          <div class="side-section">
+            <div class="side-head">每日一句</div>
+            <p class="quote-text" id="ie-quote-box">{SITE_CONFIG.quotes[0]}</p>
+            <a href="#quote" class="mini-btn" onclick="nextQuote(); return false;">换一句</a>
+          </div>
+
+          <div class="side-section">
+            <div class="side-head">{getNavLabel('/friends', '友链')}</div>
+            <ul class="friend-ul">
+              {allFriends.map((f) => (
+                <li><a href={f.data.url} target="_blank" rel="noopener noreferrer">{f.data.name}</a></li>
+              ))}
+            </ul>
+          </div>
+        </td>
+
+        <td class="col-main">
+          <!-- 1. 文章 -->
+          <div id="panel-posts" class="tab-panel tab-panel-active">
+            <div id="posts-list-view">
+              <h2 class="col-heading">{cleanText(POSTS_CONFIG.title)} <span>{POSTS_CONFIG.subtitle}</span></h2>
+              {allPosts.map((post, idx) => (
+                <div class="post-row">
+                  <div class="post-row-title">
+                    <a href={`#read-${idx}`} onclick={`openPost(${idx}); return false;`}>{post.data.title}</a>
+                  </div>
+                  <div class="post-row-meta">
+                    <span>{formatDate(post.data.pubDate)}</span> &middot;
+                    <span class="cat-tag">{post.data.category}</span> &middot;
+                    <span>{post.data.readTime}</span>
+                  </div>
+                  <p class="post-row-excerpt">
+                    {post.data.description || post.data.subtitle || stripMarkdown(post.body, 160)}
+                  </p>
+                  <div class="post-row-ops">
+                    <a href={`#read-${idx}`} class="read-link" onclick={`openPost(${idx}); return false;`}>站内阅读全文 &rarr;</a>
+                    &nbsp;&nbsp;
+                    <a href={`/posts/${encodeURIComponent(post.id)}?modern=1`} class="sub-link">星河版原文</a>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div id="posts-reader-view" style="display:none;">
+              {renderedPosts.map(({ post, Content }, idx) => (
+                <div id={`reader-post-${idx}`} class="reader-article" style="display:none;">
+                  <div class="reader-nav">
+                    <a href="#posts" class="btn-back" onclick="closePost(); return false;">&larr; 返回列表</a>
+                    <a href={`/posts/${encodeURIComponent(post.id)}?modern=1`} class="sub-link" style="float:right;">星河版打开 &raquo;</a>
+                  </div>
+                  <h2 class="reader-title">{post.data.title}</h2>
+                  <div class="reader-meta">
+                    {formatDate(post.data.pubDate)} &nbsp;|&nbsp; {post.data.category} &nbsp;|&nbsp; {post.data.readTime}
+                  </div>
+                  <div class="reader-body">
+                    <Content />
+                  </div>
+                  <div class="reader-footer">
+                    <a href="#posts" class="btn-back" onclick="closePost(); return false;">&larr; 返回列表</a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <!-- 2. 音乐 -->
+          <div id="panel-music" class="tab-panel">
+            <h2 class="col-heading">{getNavLabel('/music', '音乐')} <span>经典播放器 · 支持实时歌词</span></h2>
+            <div class="music-deck">
+              <table class="music-top-tbl" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td class="music-cov-cell">
+                    <img id="ie-music-cover" class="music-cov" src={allMusic[0]?.coverUrl || classicAvatarSrc} alt="Cover" width="80" height="80" />
+                  </td>
+                  <td>
+                    <div class="music-cur-title" id="ie-music-title">{allMusic[0]?.title || '暂无曲目'}</div>
+                    <div class="music-cur-sub" id="ie-music-sub">
+                      {allMusic[0] ? `${allMusic[0].artist}${allMusic[0].album ? ' — ' + allMusic[0].album : ''}` : ''}
+                    </div>
+                    <audio id="ie-audio" class="music-audio" controls="controls" preload="none"></audio>
+                    <div class="music-ctrl-row">
+                      <a href="#prev" class="mini-btn" onclick="ieMusicStep(-1); return false;">&laquo; 上一首</a>
+                      &nbsp;
+                      <a href="#next" class="mini-btn" onclick="ieMusicStep(1); return false;">下一首 &raquo;</a>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              <div class="music-lrc-box">
+                <div id="ie-lrc-cur">点击下方歌曲或播放键开始收听</div>
+                <div class="music-lrc-next" id="ie-lrc-next"></div>
+              </div>
+            </div>
+            <ul class="track-list" id="ie-track-list">
+              {allMusic.map((song, idx) => (
+                <li
+                  id={`ie-track-${idx}`}
+                  class={idx === 0 ? 'track-item track-item-active' : 'track-item'}
+                  onclick={`iePlayTrack(${idx}, true);`}
+                >
+                  {idx + 1}. {song.title} <span class="muted">&mdash; {song.artist}{song.album ? ` (${song.album})` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <!-- 3. 相册（现代化最短列优先瀑布流） -->
+          <div id="panel-albums" class="tab-panel">
+            <h2 class="col-heading">{cleanText(ALBUMS_CONFIG.title)} <span>{ALBUMS_CONFIG.subtitle}</span></h2>
+            <div id="ie-album-status" class="post-row-meta">正在加载相册...</div>
+            <div id="ie-album-grid" class="masonry-wrap"></div>
+            <div style="margin-top:18px; text-align:center;">
+              <a href="#more" id="ie-album-more" class="btn-load-more" style="display:none;" onclick="ieLoadMoreAlbums(); return false;">加载更多照片</a>
+            </div>
+          </div>
+
+          <!-- 4. 时刻（按需逐条加载，避免一次性拉取全部配图造成卡顿） -->
+          <div id="panel-moments" class="tab-panel">
+            <h2 class="col-heading">{getNavLabel('/moments', '时刻')} <span>{SITE_CONFIG.redStar2}</span></h2>
+            <div id="classic-moments-status" class="post-row-meta"></div>
+            <div id="classic-moments-list"></div>
+            <div style="margin-top:18px; text-align:center;">
+              <a href="#next-moment" id="classic-moments-more" class="btn-load-more" style="display:none;" onclick="ieLoadNextMoment(); return false;">加载下一条时刻</a>
+            </div>
+          </div>
+
+          <!-- 5. 语阁 -->
+          <div id="panel-notes" class="tab-panel">
+            <h2 class="col-heading">{cleanText(NOTES_CONFIG.title)} <span>{NOTES_CONFIG.subtitle}</span></h2>
+            {allNotes.map((note) => (
+              <div class="post-row">
+                <div class="post-row-title">
+                  &#10022; {note.data.title || '无标题'}
+                  {note.data.author && <span class="muted"> &mdash; {note.data.author}</span>}
+                </div>
+                <div class="post-row-meta"><span class="cat-tag">{note.data.category || '随笔'}</span></div>
+                {note.data.quote && <div class="quote-block">{note.data.quote}</div>}
+                {note.body && <p class="post-row-excerpt">{stripMarkdown(note.body, 200)}</p>}
+              </div>
+            ))}
+          </div>
+
+          <!-- 6. 关于 -->
+          <div id="panel-about" class="tab-panel">
+            <h2 class="col-heading">{getNavLabel('/about', '关于')} {ABOUT_CONFIG.name} <span>{SITE_CONFIG.bioHeader}</span></h2>
+
+            <div class="about-block">
+              <div class="manifesto">{ABOUT_CONFIG.manifesto}</div>
+              <div class="about-subhead">{ABOUT_CONFIG.dockLabels?.[0]?.label || '个人能力'}</div>
+              <table class="skill-tbl" cellspacing="0" cellpadding="0">
+                <tr>
+                  {ABOUT_CONFIG.skills.slice(0, 3).map((s) => (
+                    <td><div class="sk-en">{s.title}</div><div class="sk-cn">{s.sub}</div></td>
+                  ))}
+                </tr>
+                <tr>
+                  {ABOUT_CONFIG.skills.slice(3, 6).map((s) => (
+                    <td><div class="sk-en">{s.title}</div><div class="sk-cn">{s.sub}</div></td>
+                  ))}
+                </tr>
+              </table>
+            </div>
+
+            <div class="about-block">
+              <div class="about-subhead">{ABOUT_CONFIG.mosaicHeader.title} <span>{ABOUT_CONFIG.mosaicHeader.subtitle}</span></div>
+              <div>
+                {cleanMosaic.map((item) => (
+                  <span class="vibe-item">{item.title}<span class="vibe-en">{item.tag}</span></span>
+                ))}
+              </div>
+            </div>
+
+            <div class="about-block">
+              <div class="about-subhead">{ABOUT_CONFIG.deepDives.sectionHeader} <span>{ABOUT_CONFIG.deepDives.sectionSub}</span></div>
+              {ABOUT_CONFIG.deepDives.pillars.map((p) => (
+                <div class="pillar-item">
+                  <div class="pillar-name">{p.title}</div>
+                  <p class="pillar-text">{p.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div class="about-block">
+              <div class="about-subhead">{ABOUT_CONFIG.retirement.title} <span>{targetDateShort}</span></div>
+              <p class="post-row-excerpt" style="margin-bottom:8px;">{ABOUT_CONFIG.retirement.subtitle}</p>
+              <table class="cd-tbl" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td><div class="cd-val" id="cd-years">--</div><div class="cd-lbl">{ABOUT_CONFIG.retirement.labels.year}</div></td>
+                  <td><div class="cd-val" id="cd-days">--</div><div class="cd-lbl">{ABOUT_CONFIG.retirement.labels.day}</div></td>
+                  <td><div class="cd-val" id="cd-hours">--</div><div class="cd-lbl">时 Hours</div></td>
+                  <td><div class="cd-val" id="cd-secs">--</div><div class="cd-lbl">分 : 秒</div></td>
+                </tr>
+              </table>
+              <div class="post-row-meta" id="cd-progress-label">{ABOUT_CONFIG.retirement.leftTitle}</div>
+              <div class="bar-track"><div class="bar-fill" id="cd-progress-bar"></div></div>
+            </div>
+
+            <div class="about-block">
+              <div class="about-subhead">{ABOUT_CONFIG.techStack.title} <span>{ABOUT_CONFIG.techStack.subtitle}</span></div>
+              <table class="stack-tbl" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td>
+                    <div class="post-row-title" style="font-size:14px;">{ABOUT_CONFIG.techStack.leftCard.framework}</div>
+                    <p class="post-row-excerpt">{ABOUT_CONFIG.techStack.leftCard.contentLines.join(' ')}</p>
+                  </td>
+                  <td>
+                    <div class="post-row-title" style="font-size:14px;">{ABOUT_CONFIG.techStack.rightCard.framework}</div>
+                    <p class="post-row-excerpt">{ABOUT_CONFIG.techStack.rightCard.contentLines.join(' ')}</p>
+                  </td>
+                </tr>
+              </table>
+            </div>
+
+            <div class="about-block">
+              <div class="about-subhead">{ABOUT_CONFIG.contact.title} <span>{ABOUT_CONFIG.contact.subtitle}</span></div>
+              <table class="contact-tbl" cellspacing="0" cellpadding="0">
+                {contactPairs.map((pair) => (
+                  <tr>
+                    {pair.map((link) => (
+                      <td>
+                        <a href={link.url.trim()} target="_blank" rel="noopener noreferrer" class="contact-link">
+                          <strong>{link.name}</strong>
+                          <span>{link.url.trim().replace(/^mailto:/i, '').replace(/^https?:\/\/(www\.)?/i, '').slice(0, 26)}</span>
+                        </a>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </table>
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="foot-bar">
+      &copy; {new Date().getFullYear()} {SITE_CONFIG.copyRight} &middot;
+      <a href="/rss.xml" target="_blank" rel="noopener noreferrer">RSS</a> &middot;
+      <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">Sitemap</a> &middot;
+      <a href="/?modern=1">星河版</a>
+    </div>
+  </div>
+
+  <!-- 极简画廊 Lightbox 灯箱（仅保留拍摄时间与关闭） -->
+  <div id="classic-lightbox" onclick="ieCloseLightbox();">
+    <div class="lb-stage">
+      <div class="lb-stage-cell">
+        <div class="lb-card" onclick="event.stopPropagation ? event.stopPropagation() : (event.cancelBubble = true);">
+          <img id="lb-img" src="" alt="Preview" />
+          <div class="lb-footer">
+            <span class="lb-date" id="lb-date"></span>
+            <a href="#close" class="lb-close" onclick="ieCloseLightbox(); return false;" title="关闭">&times;</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline set:html={`
+    var IE_QUOTES = ${quotesJson};
+    var IE_MUSIC = ${musicJson};
+    var IE_MOMENTS = ${momentsJson};
+    var ieMomentsCursor = 0;
+    var ieMomentsInited = false;
+    var POST_COUNT = ${allPosts.length};
+    var START_DATE_STR = ${JSON.stringify(startDateStr)};
+    var TARGET_DATE_STR = ${JSON.stringify(targetDateStr)};
+    var TABS = ['posts', 'music', 'albums', 'moments', 'notes', 'about'];
+    var curTabIdx = 0;
+    var ieQuoteIdx = 0;
+
+    function setText(el, txt) {
+      if (!el) return;
+      if (typeof el.innerText !== 'undefined') el.innerText = txt;
+      else el.textContent = txt;
+    }
+
+    function parseIsoMs(s) {
+      var m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(s || '');
+      if (m) return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), 0, 0, 0).getTime();
+      return new Date().getTime();
+    }
+
+    function moveNavSlider(name) {
+      var btn = document.getElementById('tab-btn-' + name);
+      var slider = document.getElementById('nav-slider');
+      if (btn && slider) {
+        slider.style.left = btn.offsetLeft + 'px';
+        slider.style.width = btn.offsetWidth + 'px';
+      }
+    }
+
+    function switchTab(name) {
+      var nextIdx = 0;
+      for (var i = 0; i < TABS.length; i++) {
+        if (TABS[i] === name) { nextIdx = i; break; }
+      }
+      var dirClass = nextIdx >= curTabIdx ? 'tab-slide-right' : 'tab-slide-left';
+      curTabIdx = nextIdx;
+
+      for (var j = 0; j < TABS.length; j++) {
+        var k = TABS[j];
+        var p = document.getElementById('panel-' + k);
+        var b = document.getElementById('tab-btn-' + k);
+        if (p) p.className = (k === name) ? ('tab-panel tab-panel-active ' + dirClass) : 'tab-panel';
+        if (b) b.className = (k === name) ? 'nav-item nav-item-active' : 'nav-item';
+      }
+      moveNavSlider(name);
+      if (name === 'posts') closePost();
+      if (name === 'albums' && !ieAlbumsLoaded) ieLoadMoreAlbums();
+      if (name === 'moments' && !ieMomentsInited) ieLoadNextMoment();
+    }
+
+    // 经典版时刻逐条按需加载（每次仅渲染 1 条，切入时刻标签才加载首条）
+    function ieLoadNextMoment() {
+      ieMomentsInited = true;
+      var list = document.getElementById('classic-moments-list');
+      var st = document.getElementById('classic-moments-status');
+      var moreBtn = document.getElementById('classic-moments-more');
+      if (!list || !IE_MOMENTS || !IE_MOMENTS.length) {
+        setText(st, '暂无时刻记录');
+        return;
+      }
+      if (ieMomentsCursor >= IE_MOMENTS.length) return;
+
+      var m = IE_MOMENTS[ieMomentsCursor];
+      ieMomentsCursor += 1;
+
+      var ua = navigator.userAgent || '';
+      var isIEBrowser = !!document.documentMode || /MSIE\\s+\\d|Trident\\/\\d/i.test(ua);
+
+      var row = document.createElement('div');
+      row.className = 'post-row tab-slide-right';
+
+      var titleEl = document.createElement('div');
+      titleEl.className = 'post-row-title';
+      setText(titleEl, m.title);
+      row.appendChild(titleEl);
+
+      var metaEl = document.createElement('div');
+      metaEl.className = 'post-row-meta';
+      var metaText = m.time || '';
+      if (m.location) metaText += ' · ' + m.location;
+      if (m.images && m.images.length) metaText += ' · 配图 ' + m.images.length + ' 张';
+      setText(metaEl, metaText);
+      row.appendChild(metaEl);
+
+      if (m.subtitle) {
+        var subEl = document.createElement('p');
+        subEl.className = 'post-row-excerpt';
+        setText(subEl, m.subtitle);
+        row.appendChild(subEl);
+      }
+      if (m.extraBody) {
+        var exEl = document.createElement('p');
+        exEl.className = 'post-row-excerpt';
+        exEl.style.marginTop = '6px';
+        setText(exEl, m.extraBody);
+        row.appendChild(exEl);
+      }
+
+      if (m.images && m.images.length) {
+        var photosWrap = document.createElement('div');
+        photosWrap.className = 'moment-photos';
+        var isSingle = m.images.length === 1;
+        for (var i = 0; i < m.images.length; i++) {
+          var rawSrc = m.images[i];
+          var finalSrc = (isIEBrowser && rawSrc.indexOf('format=webp') !== -1)
+            ? rawSrc.replace('format=webp', 'format=jpeg')
+            : rawSrc;
+          var pBox = document.createElement('div');
+          pBox.className = isSingle ? 'moment-photo-wrap moment-photo-wrap-single' : 'moment-photo-wrap';
+          (function (imgUrl, timeLbl) {
+            pBox.onclick = function () { ieOpenDirectLightbox(imgUrl, timeLbl); };
+          })(finalSrc, m.time);
+          var img = document.createElement('img');
+          img.className = 'moment-photo-img';
+          img.src = finalSrc;
+          img.alt = m.title || 'Moment';
+          pBox.appendChild(img);
+          photosWrap.appendChild(pBox);
+        }
+        row.appendChild(photosWrap);
+      }
+
+      if (m.likeCount > 0 || (m.comments && m.comments.length)) {
+        var inter = document.createElement('div');
+        inter.className = 'moment-interact';
+        if (m.likeCount > 0) {
+          var lk = document.createElement('div');
+          lk.className = 'moment-likes';
+          setText(lk, m.likeCount + ' 位好友觉得很赞');
+          inter.appendChild(lk);
+        }
+        if (m.comments) {
+          for (var c = 0; c < m.comments.length; c++) {
+            var cm = document.createElement('div');
+            cm.className = 'moment-comment';
+            var strong = document.createElement('strong');
+            setText(strong, m.comments[c].user);
+            cm.appendChild(strong);
+            cm.appendChild(document.createTextNode('：' + m.comments[c].text));
+            inter.appendChild(cm);
+          }
+        }
+        row.appendChild(inter);
+      }
+
+      list.appendChild(row);
+      var remain = IE_MOMENTS.length - ieMomentsCursor;
+      setText(st, '已加载 ' + ieMomentsCursor + ' / ' + IE_MOMENTS.length + ' 条时刻');
+      if (moreBtn) {
+        if (remain > 0) {
+          moreBtn.style.display = 'inline-block';
+          setText(moreBtn, '加载下一条时刻（剩余 ' + remain + ' 条）');
+        } else {
+          moreBtn.style.display = 'none';
+        }
+      }
+    }
+
+    function openPost(idx) {
+      var listEl = document.getElementById('posts-list-view');
+      var readerEl = document.getElementById('posts-reader-view');
+      if (listEl) listEl.style.display = 'none';
+      if (readerEl) readerEl.style.display = 'block';
+      for (var i = 0; i < POST_COUNT; i++) {
+        var art = document.getElementById('reader-post-' + i);
+        if (art) art.style.display = (i === idx) ? 'block' : 'none';
+      }
+      if (window.scrollTo) window.scrollTo(0, 0);
+    }
+
+    function closePost() {
+      var listEl = document.getElementById('posts-list-view');
+      var readerEl = document.getElementById('posts-reader-view');
+      if (readerEl) readerEl.style.display = 'none';
+      if (listEl) listEl.style.display = 'block';
+    }
+
+    function togglePaperMode() {
+      var body = document.body;
+      var btn = document.getElementById('paper-mode-btn');
+      if (body.className.indexOf('dark-paper') === -1) {
+        body.className = 'dark-paper';
+        setText(btn, '浅色阅读');
+      } else {
+        body.className = '';
+        setText(btn, '深色阅读');
+      }
+    }
+
+    function nextQuote() {
+      if (!IE_QUOTES || !IE_QUOTES.length) return;
+      var box = document.getElementById('ie-quote-box');
+      ieQuoteIdx = (ieQuoteIdx + 1) % IE_QUOTES.length;
+      if (box) {
+        box.style.opacity = '0.25';
+        setTimeout(function () {
+          setText(box, IE_QUOTES[ieQuoteIdx]);
+          box.style.opacity = '1';
+        }, 140);
+      }
+    }
+
+    function finishIntro(immediate) {
+      var ov = document.getElementById('ie-intro-overlay');
+      if (!ov) return;
+      if (immediate) { ov.style.display = 'none'; return; }
+      ov.className = 'ie-intro-hide';
+      setTimeout(function () { ov.style.display = 'none'; }, 440);
+    }
+    function replayIntro() {
+      var ov = document.getElementById('ie-intro-overlay');
+      if (!ov) return;
+      ov.className = '';
+      ov.style.display = 'table';
+      setTimeout(function () { finishIntro(false); }, 1150);
+    }
+
+    // 音乐播放器 + XHR 实时 LRC
+    var ieTrackIdx = 0;
+    var ieLyrics = [];
+    function parseLrcText(txt) {
+      var out = [];
+      var lines = (txt || '').split(/\\r?\\n/);
+      for (var i = 0; i < lines.length; i++) {
+        var m = /\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})\\]/.exec(lines[i]);
+        if (m) {
+          var msStr = m[3].length === 2 ? (m[3] + '0') : m[3];
+          var t = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(msStr, 10) / 1000;
+          var text = lines[i].replace(/\\[\\d{2}:\\d{2}\\.\\d{2,3}\\]/g, '').replace(/^\\s+|\\s+$/g, '');
+          if (text) out.push({ time: t, text: text });
+        }
+      }
+      out.sort(function (a, b) { return a.time - b.time; });
+      return out;
+    }
+    function ieFetchLrc(url) {
+      ieLyrics = [];
+      setText(document.getElementById('ie-lrc-cur'), '正在加载歌词...');
+      setText(document.getElementById('ie-lrc-next'), '');
+      if (!url) { setText(document.getElementById('ie-lrc-cur'), '纯音乐 / 暂无歌词'); return; }
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              ieLyrics = parseLrcText(xhr.responseText);
+              setText(document.getElementById('ie-lrc-cur'), ieLyrics.length ? ieLyrics[0].text : '暂无歌词');
+              setText(document.getElementById('ie-lrc-next'), ieLyrics.length > 1 ? ieLyrics[1].text : '');
+            } else {
+              setText(document.getElementById('ie-lrc-cur'), '歌词暂不可用');
+            }
+          }
+        };
+        xhr.send(null);
+      } catch (e) {
+        setText(document.getElementById('ie-lrc-cur'), '歌词加载受限');
+      }
+    }
+    function iePlayTrack(idx, autoPlay) {
+      if (!IE_MUSIC || !IE_MUSIC.length) return;
+      ieTrackIdx = (idx + IE_MUSIC.length) % IE_MUSIC.length;
+      var s = IE_MUSIC[ieTrackIdx];
+      var audio = document.getElementById('ie-audio');
+      var cov = document.getElementById('ie-music-cover');
+      setText(document.getElementById('ie-music-title'), s.title);
+      setText(document.getElementById('ie-music-sub'), s.artist + (s.album ? (' — ' + s.album) : ''));
+      if (cov && s.coverUrl) cov.src = s.coverUrl;
+      for (var i = 0; i < IE_MUSIC.length; i++) {
+        var li = document.getElementById('ie-track-' + i);
+        if (li) li.className = (i === ieTrackIdx) ? 'track-item track-item-active' : 'track-item';
+      }
+      ieFetchLrc(s.lyricUrl);
+      if (audio && s.audioUrl) {
+        audio.src = s.audioUrl;
+        if (autoPlay) {
+          try { audio.play(); } catch (e) {}
+        }
+      }
+    }
+    function ieMusicStep(delta) { iePlayTrack(ieTrackIdx + delta, true); }
+
+    // 现代化最短列优先小图瀑布流相册（严格每次 20 张分批渲染，IE 9-11 原生兼容）
+    var ALBUM_PAGE_SIZE = 20;
+    var ieAlbumsLoaded = false;
+    var ieAlbumOffset = 0;
+    var ieAlbumNextCursor = null;
+    var ieAlbumPool = [];
+    var ieAlbumPoolCursor = 0;
+    var ieAlbumItems = [];
+    var ieMasonryCols = [];
+    var ieMasonryHeights = [];
+    var ieCurColCount = 0;
+    var ieLbIndex = 0;
+
+    function getMasonryColCount() {
+      var w = window.innerWidth || document.documentElement.clientWidth || 1024;
+      if (w >= 860) return 4;
+      if (w >= 580) return 3;
+      return 2;
+    }
+
+    function ensureMasonryColumns(forceRebuild) {
+      var grid = document.getElementById('ie-album-grid');
+      if (!grid) return;
+      var desired = getMasonryColCount();
+      if (!forceRebuild && ieMasonryCols.length === desired) return;
+      ieCurColCount = desired;
+      grid.innerHTML = '';
+      ieMasonryCols = [];
+      ieMasonryHeights = [];
+      var colWidthPct = (100 / desired).toFixed(4) + '%';
+      for (var c = 0; c < desired; c++) {
+        var col = document.createElement('div');
+        col.className = 'masonry-col';
+        col.style.width = colWidthPct;
+        grid.appendChild(col);
+        ieMasonryCols.push(col);
+        ieMasonryHeights.push(0);
+      }
+      if (forceRebuild && ieAlbumItems.length) {
+        for (var i = 0; i < ieAlbumItems.length; i++) {
+          appendMasonryCard(ieAlbumItems[i], i);
+        }
+      }
+    }
+
+    function appendMasonryCard(item, idx) {
+      if (!ieMasonryCols.length) ensureMasonryColumns(false);
+      var minIdx = 0;
+      for (var c = 1; c < ieMasonryHeights.length; c++) {
+        if (ieMasonryHeights[c] < ieMasonryHeights[minIdx]) minIdx = c;
+      }
+      ieMasonryHeights[minIdx] += (item.ratio || 1) + 0.08;
+
+      var card = document.createElement('div');
+      card.className = 'masonry-card';
+      (function (picIdx) {
+        card.onclick = function () { ieOpenLightbox(picIdx); };
+      })(idx);
+
+      var img = document.createElement('img');
+      img.className = 'masonry-img';
+      img.src = item.thumb;
+      img.alt = item.label;
+      card.appendChild(img);
+
+      if (item.isVideo) {
+        var badge = document.createElement('span');
+        badge.className = 'masonry-badge';
+        setText(badge, 'VIDEO');
+        card.appendChild(badge);
+      }
+
+      var ov = document.createElement('div');
+      ov.className = 'masonry-overlay';
+      setText(ov, item.label);
+      card.appendChild(ov);
+
+      ieMasonryCols[minIdx].appendChild(card);
+    }
+
+    function ieFlushNext20() {
+      var st = document.getElementById('ie-album-status');
+      var moreBtn = document.getElementById('ie-album-more');
+      ensureMasonryColumns(false);
+      var end = Math.min(ieAlbumPool.length, ieAlbumPoolCursor + ALBUM_PAGE_SIZE);
+      for (var i = ieAlbumPoolCursor; i < end; i++) {
+        var it = ieAlbumPool[i] || {};
+        var thumb = it.fallbackThumbUrl
+          ? it.fallbackThumbUrl.replace('w400-no', 'w280-no')
+          : (it.baseUrl ? (it.baseUrl + '=w280-no') : (it.thumbUrl ? it.thumbUrl.replace('-rw', '') : ''));
+        if (!thumb) continue;
+        var full = it.displayUrl || it.previewUrl || (it.baseUrl ? (it.baseUrl + '=w1400-no') : thumb);
+        var ratio = (it.width && it.height) ? Math.min(2.0, Math.max(0.5, it.height / it.width)) : 0.75;
+        var label = it.takenAt ? String(it.takenAt).slice(0, 10) : ('#' + (ieAlbumItems.length + 1));
+        var entry = { thumb: thumb, full: full, label: label, ratio: ratio, isVideo: it.mediaType === 'video' };
+        var idx = ieAlbumItems.length;
+        ieAlbumItems.push(entry);
+        appendMasonryCard(entry, idx);
+      }
+      ieAlbumPoolCursor = end;
+      var hasMoreLocal = ieAlbumPoolCursor < ieAlbumPool.length;
+      var hasMore = hasMoreLocal || !!ieAlbumNextCursor;
+      setText(st, '已显示 ' + ieAlbumItems.length + ' 张照片' + (ieAlbumPool.length > ieAlbumItems.length ? (' / 本批共 ' + ieAlbumPool.length + ' 张') : ''));
+      if (moreBtn) {
+        moreBtn.style.display = hasMore ? 'inline-block' : 'none';
+        setText(moreBtn, '加载更多（+20 张）');
+      }
+    }
+
+    function ieLoadMoreAlbums() {
+      var st = document.getElementById('ie-album-status');
+      var moreBtn = document.getElementById('ie-album-more');
+      ieAlbumsLoaded = true;
+      // 若本地缓冲池里还有未渲染的照片，直接切 20 张上屏，零网络延迟
+      if (ieAlbumPoolCursor < ieAlbumPool.length) {
+        ieFlushNext20();
+        return;
+      }
+      setText(st, '正在加载相册照片...');
+      if (moreBtn) moreBtn.style.display = 'none';
+      try {
+        var url = '/api/albums?loadedCount=' + ieAlbumOffset + (ieAlbumNextCursor ? ('&cursor=' + encodeURIComponent(ieAlbumNextCursor)) : '');
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                var data = JSON.parse(xhr.responseText);
+                var batch = data.photos || data.items || [];
+                for (var i = 0; i < batch.length; i++) ieAlbumPool.push(batch[i]);
+                ieAlbumOffset += batch.length;
+                ieAlbumNextCursor = data.nextCursor || null;
+                ieFlushNext20();
+              } catch (err) {
+                setText(st, '相册数据解析失败');
+              }
+            } else {
+              setText(st, '相册暂不可达，请前往星河版查看');
+            }
+          }
+        };
+        xhr.send(null);
+      } catch (e) {
+        setText(st, '当前环境不支持拉取相册');
+      }
+    }
+
+    // 极简 Lightbox 控制（直连图片、仅显示时间与关闭）
+    function ieOpenDirectLightbox(src, timeLabel) {
+      if (!src) return;
+      var lb = document.getElementById('classic-lightbox');
+      var img = document.getElementById('lb-img');
+      setText(document.getElementById('lb-date'), timeLabel || '拍摄瞬间');
+      if (img) {
+        img.style.opacity = '0.35';
+        img.onload = function () { img.style.opacity = '1'; };
+        img.src = src;
+      }
+      if (lb) lb.style.display = 'block';
+    }
+    function ieOpenLightbox(idx) {
+      if (!ieAlbumItems.length || !ieAlbumItems[idx]) return;
+      var item = ieAlbumItems[idx];
+      ieOpenDirectLightbox(item.full, item.label);
+    }
+    function ieCloseLightbox() {
+      var lb = document.getElementById('classic-lightbox');
+      if (lb) lb.style.display = 'none';
+    }
+
+    function updateCountdown() {
+      var startMs = parseIsoMs(START_DATE_STR);
+      var targetMs = parseIsoMs(TARGET_DATE_STR);
+      var nowMs = new Date().getTime();
+      var diff = Math.max(0, targetMs - nowMs);
+      var totalSecs = Math.floor(diff / 1000);
+      var years = Math.floor(totalSecs / (365.2425 * 86400));
+      var rem = totalSecs - Math.floor(years * 365.2425 * 86400);
+      var days = Math.floor(rem / 86400);
+      var hours = Math.floor((rem % 86400) / 3600);
+      var mins = Math.floor((rem % 3600) / 60);
+      var secs = rem % 60;
+      var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+
+      setText(document.getElementById('cd-years'), '' + years);
+      setText(document.getElementById('cd-days'), '' + days);
+      setText(document.getElementById('cd-hours'), pad(hours));
+      setText(document.getElementById('cd-secs'), pad(mins) + ':' + pad(secs));
+
+      var pct = Math.min(100, Math.max(0, ((nowMs - startMs) / (targetMs - startMs)) * 100));
+      setText(document.getElementById('cd-progress-label'), '时间沙盒 · 已走过 ' + pct.toFixed(4) + '%');
+      var bar = document.getElementById('cd-progress-bar');
+      if (bar) bar.style.width = pct.toFixed(2) + '%';
+    }
+
+    (function initClassic() {
+      // 每次进入经典版均播放低配 Intro 进场动画
+      setTimeout(function () { finishIntro(false); }, 1150);
+
+      var ua = navigator.userAgent || '';
+      var docMode = document.documentMode;
+      var isIEBrowser = !!docMode || /MSIE\\s+\\d|Trident\\/\\d/i.test(ua);
+      var el = document.getElementById('ie-detect-text');
+      if (el) {
+        var bLabel = '';
+        var mVer = null;
+        if (docMode) bLabel = 'IE ' + docMode;
+        else if ((mVer = /MSIE\\s+(\\d+)/i.exec(ua))) bLabel = 'IE ' + mVer[1];
+        else if (/Trident\\/7/i.test(ua)) bLabel = 'IE 11';
+        else if ((mVer = /\\bEdge\\/(\\d+)/i.exec(ua))) bLabel = 'Edge ' + mVer[1];
+        else if ((mVer = /\\bEdg(?:A|iOS)?\\/(\\d+)/i.exec(ua))) bLabel = 'Edge ' + mVer[1];
+        else if ((mVer = /\\bOPR\\/(\\d+)/i.exec(ua))) bLabel = 'Opera ' + mVer[1];
+        else if ((mVer = /\\bSamsungBrowser\\/(\\d+)/i.exec(ua))) bLabel = 'Samsung ' + mVer[1];
+        else if ((mVer = /\\bFirefox\\/(\\d+)/i.exec(ua))) bLabel = 'Firefox ' + mVer[1];
+        else if ((mVer = /\\b(?:Chrome|Chromium|CriOS)\\/(\\d+)/i.exec(ua))) bLabel = 'Chrome ' + mVer[1];
+        else if (/Safari\\//i.test(ua) && (mVer = /Version\\/(\\d+(?:\\.\\d+)?)/i.exec(ua))) bLabel = 'Safari ' + mVer[1];
+        else if (/iP(?:hone|ad|od)/i.test(ua) && (mVer = /OS\\s+(\\d+)/i.exec(ua))) bLabel = 'iOS ' + mVer[1];
+        else if (/PaleMoon/i.test(ua)) bLabel = 'Pale Moon';
+        setText(el, bLabel ? ('经典版 · ' + bLabel) : '经典版');
+      }
+
+      // IE 实机访问时刻配图时，自动把 Cloudflare format=webp 切为 format=jpeg 保证正常显示
+      if (isIEBrowser) {
+        var mImgs = document.getElementsByTagName('img');
+        for (var k = 0; k < mImgs.length; k++) {
+          if (mImgs[k].className && mImgs[k].className.indexOf('moment-photo-img') !== -1) {
+            var s = mImgs[k].getAttribute('src') || '';
+            if (s.indexOf('format=webp') !== -1) mImgs[k].src = s.replace('format=webp', 'format=jpeg');
+          }
+        }
+      }
+
+      moveNavSlider('posts');
+      if (window.addEventListener) {
+        window.addEventListener('resize', function () {
+          moveNavSlider(TABS[curTabIdx]);
+          if (ieAlbumsLoaded && getMasonryColCount() !== ieCurColCount) {
+            ensureMasonryColumns(true);
+          }
+        });
+      }
+
+      document.onkeydown = function (e) {
+        var lb = document.getElementById('classic-lightbox');
+        if (!lb || lb.style.display !== 'block') return;
+        var ev = e || window.event;
+        var key = ev.keyCode || ev.which;
+        if (key === 27) ieCloseLightbox();
+      };
+
+      var audio = document.getElementById('ie-audio');
+      if (audio) {
+        if (IE_MUSIC && IE_MUSIC.length) iePlayTrack(0, false);
+        audio.ontimeupdate = function () {
+          if (!ieLyrics.length) return;
+          var ct = audio.currentTime + 0.18;
+          var active = 0;
+          for (var i = 0; i < ieLyrics.length; i++) {
+            if (ct >= ieLyrics[i].time) active = i;
+            else break;
+          }
+          setText(document.getElementById('ie-lrc-cur'), ieLyrics[active] ? ieLyrics[active].text : '');
+          setText(document.getElementById('ie-lrc-next'), ieLyrics[active + 1] ? ieLyrics[active + 1].text : '');
+        };
+        audio.onended = function () { ieMusicStep(1); };
+      }
+
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+    })();
+  `}></script>
+</body>
+</html>

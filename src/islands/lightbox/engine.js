@@ -84,16 +84,57 @@ const parseAndShowExif = async (imgUrl, item = null, imgEl = null, token = loadT
   const isAlbum = Boolean(item?.isAlbum || window.location.pathname.replace(/\/$/, '') === '/albums');
 
   if (!exifContainer) return;
-  if (!imgUrl || imgUrl.startsWith('data:')) {
+  if (exifCamera) exifCamera.textContent = '';
+  if (exifParam) exifParam.textContent = '';
+
+  const candidateUrl = imgUrl || item?.exifSrc || '';
+  if (!candidateUrl || candidateUrl.startsWith('data:image/svg')) {
     exifContainer.style.display = 'none';
     return;
   }
 
+  const readTagsFromSource = async (ExifReader, source) => {
+    if (!source) return null;
+    if (source.startsWith('data:')) {
+      const commaIdx = source.indexOf(',');
+      if (commaIdx === -1) return null;
+      const bin = atob(source.slice(commaIdx + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return ExifReader.load(bytes.buffer);
+    }
+    return ExifReader.load(source, { async: true });
+  };
+
   try {
     if (!exifModulePromise) exifModulePromise = import('exifreader');
     const ExifReader = (await exifModulePromise).default || (await exifModulePromise);
-    const tags = await ExifReader.load(imgUrl, { async: true });
-    if (token !== loadToken) return;
+
+    let tags = null;
+    try {
+      tags = await readTagsFromSource(ExifReader, candidateUrl);
+    } catch {}
+
+    const hasUsefulExif = (t) =>
+      Boolean(t && (t.Make?.description || t.Model?.description || t.FocalLength || t.FNumber || t.ExposureTime || t.ISOSpeedRatings || t.ISO));
+
+    // 若经过 /cdn-cgi/image/ 或缓存副本未能读到 EXIF，自动回退读取原始 R2 图片 EXIF
+    if (!hasUsefulExif(tags)) {
+      const fallbackExifUrl =
+        (item?.exifSrc && item.exifSrc !== candidateUrl ? item.exifSrc : '') ||
+        (candidateUrl.includes('/cdn-cgi/image/') ? candidateUrl.replace(/\/cdn-cgi\/image\/[^/]+\//, '/') : '');
+      if (fallbackExifUrl) {
+        try {
+          const fallbackTags = await readTagsFromSource(ExifReader, fallbackExifUrl);
+          if (hasUsefulExif(fallbackTags)) tags = fallbackTags;
+        } catch {}
+      }
+    }
+
+    if (token !== loadToken || !tags) {
+      if (token === loadToken) exifContainer.style.display = 'none';
+      return;
+    }
 
     const make = (tags.Make?.description || '').trim();
     const model = (tags.Model?.description || '').trim();

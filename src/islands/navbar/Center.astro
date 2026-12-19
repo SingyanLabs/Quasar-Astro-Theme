@@ -1,11 +1,13 @@
 ---
 import { NAVBAR_CONFIG } from '../../config';
+import { filterNavItems } from '../../lib/runtime/features';
+const visibleNavItems = filterNavItems(NAVBAR_CONFIG.navItems);
 import SearchBar from './search/SearchBar.astro';
 import SearchModal from './search/SearchModal.astro';
 ---
 <div class="nav-content-wrapper">
   <nav class="nav-center" id="nav-center" aria-label="主导航">
-    {NAVBAR_CONFIG.navItems.map((item) => (
+    {visibleNavItems.map((item) => (
       <a href={item.url} class="nav-link" data-astro-prefetch="hover">
         <span class="link-text">{item.label}</span>
       </a>

@@ -5,7 +5,6 @@ import { SITE_CONFIG } from '../config';
 ---
 
 <BaseLayout
-  noindex={true}
   title={`404 Not Found | ${SITE_CONFIG.title}`}
   description={`${SITE_CONFIG.notFoundMessage}`}
 >
@@ -18,14 +17,14 @@ import { SITE_CONFIG } from '../config';
         <span>404 · LOST IN ORBIT</span>
       </div>
 
-      <div class="err-code-row">
-        <span class="err-digit">4</span>
-        <div class="err-earth-orb">
+      <h1 class="err-code-row" aria-label="404">
+        <span class="err-digit" aria-hidden="true">4</span>
+        <div class="err-earth-orb" aria-hidden="true">
           <div class="err-orbit-ring" aria-hidden="true"></div>
           <Earth id="earth-404" mini={true} />
         </div>
-        <span class="err-digit">4</span>
-      </div>
+        <span class="err-digit" aria-hidden="true">4</span>
+      </h1>
 
       <div class="err-divider" aria-hidden="true"></div>
 
@@ -57,32 +56,25 @@ import { SITE_CONFIG } from '../config';
     });
 
     if (overlay) {
-      const updateOrigin = () => {
-        const r = homeBtn.getBoundingClientRect();
-        overlay.style.setProperty('--x', `${r.left + r.width / 2}px`);
-        overlay.style.setProperty('--y', `${r.top + r.height / 2}px`);
-      };
-      updateOrigin();
-      window.addEventListener('resize', updateOrigin, { passive: true });
-
       homeBtn.addEventListener('click', (e) => {
         e.preventDefault();
         const href = homeBtn.getAttribute('href') || '/';
-        updateOrigin();
+        const r = homeBtn.getBoundingClientRect();
+        overlay.style.setProperty('--x', `${r.left + r.width / 2}px`);
+        overlay.style.setProperty('--y', `${r.top + r.height / 2}px`);
         overlay.classList.add('active');
         setTimeout(() => { window.location.href = href; }, 760);
       });
     }
   };
 
-  document.addEventListener('DOMContentLoaded', init404Page);
   document.addEventListener('astro:page-load', init404Page);
 </script>
 
 <style>
   @keyframes errRise {
-    from { opacity: 0; transform: translate3d(0, 16px, 0); filter: blur(6px); }
-    to { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+    from { transform: translate3d(0, 8px, 0); }
+    to { transform: translate3d(0, 0, 0); }
   }
 
   .transition-overlay {
@@ -93,7 +85,6 @@ import { SITE_CONFIG } from '../config';
     clip-path: circle(0px at var(--x, 50%) var(--y, 50%));
     pointer-events: none;
     transition: clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: clip-path;
   }
   .transition-overlay.active {
     clip-path: circle(150vmax at var(--x, 50%) var(--y, 50%));
@@ -122,7 +113,7 @@ import { SITE_CONFIG } from '../config';
     padding: 2rem 1.5rem;
     max-width: 44rem;
     width: 100%;
-    animation: errRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: errRise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .err-eyebrow {
@@ -133,7 +124,7 @@ import { SITE_CONFIG } from '../config';
     font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.22em;
-    color: rgba(226, 232, 244, 0.56);
+    color: rgba(226, 232, 244, 0.72);
   }
 
   .err-dot {
@@ -149,6 +140,7 @@ import { SITE_CONFIG } from '../config';
     align-items: center;
     justify-content: center;
     gap: clamp(0.8rem, 2.4vw, 1.8rem);
+    margin: 0;
     user-select: none;
   }
 
@@ -189,7 +181,7 @@ import { SITE_CONFIG } from '../config';
 
   .err-message {
     font-size: clamp(0.92rem, 2vw, 1.06rem);
-    color: rgba(226, 232, 244, 0.62);
+    color: rgba(226, 232, 244, 0.76);
     line-height: 1.65;
     max-width: 420px;
     margin: 0;
@@ -205,13 +197,13 @@ import { SITE_CONFIG } from '../config';
   .err-back-btn {
     padding: 10px 20px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(226, 232, 244, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(240, 244, 252, 0.9);
     font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.22s ease;
+    transition: border-color 0.22s ease, color 0.22s ease, transform 0.22s ease;
   }
 
   .err-back-btn:hover {
@@ -243,16 +235,16 @@ import { SITE_CONFIG } from '../config';
   :global(html.light-mode) .err-stage {
     background: radial-gradient(ellipse 68% 52% at 50% 48%, rgba(1, 94, 251, 0.055) 0%, #f5f5f7 74%) !important;
   }
-  :global(html.light-mode) .err-eyebrow { color: rgba(29, 29, 31, 0.5); }
+  :global(html.light-mode) .err-eyebrow { color: #55555a; }
   :global(html.light-mode) .err-digit { color: #1d1d1f; }
   :global(html.light-mode) .err-orbit-ring { border-color: rgba(0, 0, 0, 0.08); }
   :global(html.light-mode) .err-earth-orb { box-shadow: 0 0 32px rgba(1, 94, 251, 0.14); }
-  :global(html.light-mode) .err-message { color: #6e6e73; }
+  :global(html.light-mode) .err-message { color: #55555a; }
   :global(html.light-mode) .err-back-btn {
     background: #ffffff;
-    border-color: rgba(0, 0, 0, 0.09);
+    border-color: rgba(0, 0, 0, 0.12);
     color: #1d1d1f;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   }
-  :global(html.light-mode) .err-back-btn:hover { border-color: rgba(0, 0, 0, 0.2); }
+  :global(html.light-mode) .err-back-btn:hover { border-color: rgba(0, 0, 0, 0.24); }
 </style>

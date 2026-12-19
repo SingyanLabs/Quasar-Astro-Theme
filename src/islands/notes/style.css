@@ -1,14 +1,10 @@
-/* 语阁（Notes）：星空下主题色文学书房布局与电影级动效 */
+/* 语阁（Notes）：星空下的克制纸媒书房排版 */
 @keyframes literaryBlurRise {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 22px, 0);
-    filter: blur(8px);
+    transform: translate3d(0, 10px, 0);
   }
   100% {
-    opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0);
   }
 }
 
@@ -35,8 +31,8 @@
   z-index: 0;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 85% 50% at 50% -5%, rgba(1, 94, 251, 0.22) 0%, rgba(10, 16, 36, 0.2) 45%, transparent 78%),
-    radial-gradient(ellipse 55% 38% at 85% 18%, rgba(56, 130, 255, 0.12) 0%, transparent 70%);
+    radial-gradient(ellipse 85% 50% at 50% -5%, rgba(1, 94, 251, 0.16) 0%, rgba(10, 16, 36, 0.16) 45%, transparent 78%),
+    radial-gradient(ellipse 55% 38% at 85% 18%, rgba(56, 130, 255, 0.08) 0%, transparent 70%);
 }
 
 .notes-starry-backdrop::before,
@@ -87,13 +83,13 @@
   position: relative;
   z-index: 1;
   width: 90%;
-  max-width: 860px;
+  max-width: 820px;
   display: flex;
   flex-direction: column;
-  gap: 38px;
+  gap: 36px;
 }
 
-/* 3. Focus 专注退场（配合 FLIP 无缝切换，彻底避免手风琴挤压与 gap 残留） */
+/* 3. Focus 专注退场（配合 FLIP 无缝切换） */
 .notes-container.is-focus-mode {
   gap: 0;
 }
@@ -102,58 +98,35 @@
   display: none !important;
 }
 
-/* 4. 文学卷首头部（主题蓝星芒点缀） */
+/* 4. 文学卷首头部 */
 .notes-header {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.literary-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--themeColor, #015EFB);
-  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-
-.star-glyph {
-  font-size: 0.8rem;
-  color: var(--themeColor, #015EFB);
-  text-shadow: 0 0 10px rgba(1, 94, 251, 0.55);
-}
-
-.eyebrow-rule {
-  flex: 1;
-  max-width: 84px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--themeColor, #015EFB), transparent);
-  opacity: 0.5;
-}
-
 .notes-viewport .main-title {
   font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: clamp(2.4rem, 4.8vw, 3.6rem);
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0.04em;
+  font-size: clamp(2rem, 6vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
   color: #ffffff;
+  background: linear-gradient(180deg, #ffffff 60%, #999999 100%);
+  -webkit-background-clip: text;
 }
 
 .notes-viewport .subtitle {
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-size: 1rem;
-  color: rgba(235, 238, 245, 0.58);
+  font-size: 0.98rem;
+  color: rgba(235, 238, 245, 0.56);
   font-weight: 400;
   line-height: 1.8;
-  max-width: 620px;
+  max-width: 600px;
 }
 
-/* 5. 书签式分类筛选栏（主题蓝细线指示） */
+/* 5. 书签式分类筛选栏 */
 .notes-viewport .category-filter-bar {
   display: flex;
   align-items: center;
@@ -183,21 +156,19 @@
   left: 0;
   right: 0;
   bottom: -15px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--themeColor, #015EFB);
-  box-shadow: 0 0 10px rgba(1, 94, 251, 0.6);
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.85);
   transform: scaleX(0);
   transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .notes-viewport .filter-btn:hover {
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .notes-viewport .filter-btn.active {
   color: #ffffff !important;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .notes-viewport .filter-btn.active::after {
@@ -215,16 +186,15 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.075);
   transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.34s ease,
-              background-color 0.32s ease,
-              border-color 0.32s ease,
-              padding 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+              background-color 0.28s ease,
+              border-color 0.28s ease;
 }
 
 .note-item:hover:not(.is-focused) {
-  background: linear-gradient(90deg, rgba(1, 94, 251, 0.06) 0%, rgba(255, 255, 255, 0.01) 65%, transparent 100%);
+  background: rgba(255, 255, 255, 0.02);
 }
 
-/* 隐藏态强制零高度零边框，彻底杜绝多条边框堆叠成粗条 */
+/* 隐藏态强制零高度零边框 */
 .note-item.hide-up,
 .note-item.hide-down,
 html.light-mode .note-item.hide-up,
@@ -245,11 +215,11 @@ html.light-mode .note-item.hide-down {
 .note-item.hide-down { transform: translateY(10px); }
 
 .item-trigger {
-  padding: 30px 14px;
+  padding: 28px 10px;
   display: grid;
-  grid-template-columns: 42px 1fr auto;
+  grid-template-columns: 38px 1fr auto;
   align-items: start;
-  gap: 20px;
+  gap: 18px;
   cursor: pointer;
   box-sizing: border-box;
   position: relative;
@@ -258,99 +228,79 @@ html.light-mode .note-item.hide-down {
 .notes-viewport .active-indicator {
   position: absolute;
   left: 0;
-  top: 26px;
-  bottom: 26px;
-  width: 2px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, transparent, var(--themeColor, #015EFB), transparent);
-  box-shadow: 0 0 10px rgba(1, 94, 251, 0.65);
+  top: 28px;
+  bottom: 28px;
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.45);
   transform: scaleY(0);
-  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .note-item:hover:not(.is-focused) .active-indicator {
   transform: scaleY(1);
 }
+.note-item.is-slot-active .active-indicator {
+  opacity: 0 !important;
+  transform: scaleY(0) !important;
+}
 
 .folio-num {
   font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: 0.74rem;
+  font-weight: 500;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.32);
-  padding-top: 6px;
+  color: rgba(255, 255, 255, 0.3);
+  padding-top: 5px;
   transition: color 0.25s ease;
 }
 
 .note-item:hover .folio-num {
-  color: var(--themeColor, #015EFB);
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .item-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .note-item:hover:not(.is-focused) .item-main {
-  transform: translateX(5px);
+  transform: translateX(4px);
 }
 
 .item-top-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-}
-
-.tag-star {
-  font-size: 0.64rem;
-  color: var(--themeColor, #015EFB);
+  gap: 8px;
 }
 
 .notes-viewport .category-tag {
   font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--themeColor, #015EFB);
-  letter-spacing: 0.1em;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: rgba(235, 238, 245, 0.44);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .quote-wrapper {
   position: relative;
-  padding-left: 4px;
-}
-
-.bg-quote-mark {
-  position: absolute;
-  left: -0.45em;
-  top: -0.18em;
-  font-family: 'Noto Serif SC', serif;
-  font-size: 3.1rem;
-  line-height: 1;
-  color: rgba(1, 94, 251, 0.16);
-  pointer-events: none;
-  user-select: none;
-  transition: color 0.3s ease, font-size 0.38s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.note-item:hover .bg-quote-mark {
-  color: rgba(1, 94, 251, 0.3);
 }
 
 .item-quote {
   font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 1.24rem;
-  font-weight: 600;
-  color: #f4f6fa;
-  line-height: 1.65;
-  letter-spacing: 0.02em;
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: rgba(244, 246, 250, 0.92);
+  line-height: 1.7;
+  letter-spacing: 0.025em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  transition: font-size 0.38s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+  transition: color 0.25s ease;
 }
 
 .note-item:hover .item-quote {
@@ -360,24 +310,24 @@ html.light-mode .note-item.hide-down {
 .item-sub-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-size: 0.84rem;
-  color: rgba(225, 230, 240, 0.48);
+  font-size: 0.83rem;
+  color: rgba(225, 230, 240, 0.46);
   margin-top: 2px;
 }
 
 .meta-dash { opacity: 0.45; }
 .notes-viewport .item-title,
 .notes-viewport .item-author { color: inherit; font-weight: 400; }
-.dot-sep { margin: 0 4px 0 2px; opacity: 0.6; }
+.dot-sep { margin: 0 4px 0 2px; opacity: 0.55; }
 
 .item-action {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding-top: 6px;
-  color: rgba(225, 230, 240, 0.35);
+  color: rgba(225, 230, 240, 0.32);
   transition: opacity 0.25s ease, color 0.25s ease;
 }
 
@@ -386,21 +336,21 @@ html.light-mode .note-item.hide-down {
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   opacity: 0;
-  transform: translateX(-5px);
-  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateX(-4px);
+  transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .icon-arrow {
-  width: 15px;
-  height: 15px;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
+  width: 14px;
+  height: 14px;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), color 0.25s ease;
 }
 
-.note-item:hover .item-action { color: var(--themeColor, #015EFB); }
+.note-item:hover .item-action { color: rgba(255, 255, 255, 0.78); }
 .note-item:hover .read-cue { opacity: 1; transform: translateX(0); }
-.note-item:hover .icon-arrow { transform: translateX(4px); }
+.note-item:hover .icon-arrow { transform: translateX(3px); }
 
-/* 7. 沉浸专注阅读卷页（Focus 展开态） */
+/* 7. 沉浸专注阅读卷页（克制纸媒随笔版式） */
 .item-expanded-wrapper {
   display: grid;
   grid-template-rows: 0fr;
@@ -417,34 +367,27 @@ html.light-mode .note-item.hide-down {
 .book-divider {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin: 26px 0 32px 0;
+  margin: 30px 0 32px 0;
 }
 
 .divider-line {
-  flex: 1;
+  width: 44px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.4), transparent);
-}
-
-.divider-star {
-  font-size: 0.8rem;
-  color: var(--themeColor, #015EFB);
-  text-shadow: 0 0 10px rgba(1, 94, 251, 0.5);
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .book-article {
+  max-width: 64ch;
   font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: 1.12rem;
-  line-height: 2.25;
-  color: #e8ecf4;
-  text-align: justify;
-  letter-spacing: 0.03em;
+  font-size: 1.05rem;
+  line-height: 2.08;
+  color: rgba(232, 236, 242, 0.86);
+  letter-spacing: 0.025em;
+  text-align: left;
 }
 
 .book-article p {
-  margin-bottom: 1.45em;
-  text-indent: 2em;
+  margin: 0 0 1.55em 0;
 }
 
 .book-article p:last-child {
@@ -453,37 +396,35 @@ html.light-mode .note-item.hide-down {
 
 .bottom-back-bar {
   display: flex;
-  justify-content: center;
-  margin: 3.4rem 0 0.5rem 0;
+  justify-content: flex-start;
+  margin: 3.2rem 0 0 0;
+  padding-top: 1.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .back-link-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 0.58rem 1.35rem;
-  border-radius: 999px;
-  color: rgba(235, 238, 245, 0.82);
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  color: rgba(235, 238, 245, 0.56);
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 0.24s ease;
 }
 
 .back-icon {
   width: 14px;
   height: 14px;
-  transition: transform 0.25s ease;
+  transition: transform 0.24s ease;
 }
 
 .back-link-btn:hover {
-  background: var(--themeColor, #015EFB);
-  border-color: var(--themeColor, #015EFB);
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(1, 94, 251, 0.35);
 }
 
 .back-link-btn:hover .back-icon {
@@ -491,13 +432,19 @@ html.light-mode .note-item.hide-down {
 }
 
 .note-item.is-focused {
-  border: 1px solid rgba(1, 94, 251, 0.22) !important;
-  border-radius: 26px;
-  background: linear-gradient(160deg, rgba(12, 18, 34, 0.82) 0%, rgba(8, 10, 16, 0.88) 100%) !important;
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(1, 94, 251, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  padding: 2.8rem 3.2rem 2.4rem;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  border: none !important;
+  border-left: 2px solid rgba(255, 255, 255, 0.34) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 0 2px 2px 0;
+  background: rgba(12, 14, 20, 0.56) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: none;
+  padding: 2.8rem 3rem 2.4rem;
   transition: none;
   will-change: transform, opacity, clip-path;
 }
@@ -513,33 +460,39 @@ html.light-mode .note-item.hide-down {
   display: none;
 }
 
-.note-item.is-focused .item-top-row {
-  justify-content: center;
-  margin-bottom: 12px;
+.note-item.is-focused .item-main {
+  gap: 14px;
+  transform: none;
 }
 
-.note-item.is-focused .bg-quote-mark {
-  font-size: 5.2rem;
-  top: -0.22em;
-  left: -0.15em;
-  color: rgba(1, 94, 251, 0.18);
+.note-item.is-focused .item-top-row {
+  justify-content: flex-start;
+  margin-bottom: 2px;
+}
+
+.note-item.is-focused .category-tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  color: rgba(235, 238, 245, 0.46);
 }
 
 .note-item.is-focused .item-quote {
   display: block;
   -webkit-line-clamp: unset;
-  font-size: clamp(1.55rem, 3.2vw, 2.15rem);
-  line-height: 1.58;
-  color: #ffffff;
-  text-align: center;
-  margin: 10px 0 18px 0;
-  padding: 0 12px;
+  font-size: clamp(1.42rem, 2.7vw, 1.88rem);
+  font-weight: 500;
+  line-height: 1.65;
+  color: #f8fafc;
+  text-align: left;
+  margin: 0;
+  padding: 0;
 }
 
 .note-item.is-focused .item-sub-meta {
-  justify-content: center;
-  font-size: 0.94rem;
-  color: rgba(210, 220, 238, 0.68);
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  color: rgba(220, 226, 238, 0.56);
+  margin-top: 2px;
 }
 
 .note-item.is-focused .item-expanded-wrapper {
@@ -557,65 +510,63 @@ html.light-mode .note-item.hide-down {
 /* 8. 移动端适配 */
 @media (max-width: 768px) {
   .notes-viewport { padding: 6.8rem 0 96px 0; }
-  .item-trigger { grid-template-columns: 1fr auto; gap: 12px; padding: 22px 6px; }
+  .item-trigger { grid-template-columns: 1fr auto; gap: 12px; padding: 22px 4px; }
   .folio-num, .read-cue { display: none; }
-  .item-quote { font-size: 1.1rem; }
-  .note-item.is-focused { padding: 2rem 1.4rem 1.8rem; border-radius: 20px; }
-  .note-item.is-focused .item-quote { font-size: 1.4rem; text-align: left; padding: 0; }
-  .note-item.is-focused .item-top-row,
-  .note-item.is-focused .item-sub-meta { justify-content: flex-start; }
-  .book-article { font-size: 1.04rem; line-height: 2.05; }
+  .item-quote { font-size: 1.08rem; }
+  .note-item.is-focused { padding: 2rem 1.4rem 1.8rem; }
+  .note-item.is-focused .item-quote { font-size: 1.32rem; }
+  .book-article { font-size: 1rem; line-height: 2; }
 }
 
-/* 9. 浅色模式（清透晨蓝主题色书房） */
+/* 9. 浅色模式（克制纸墨阅读体验） */
 html.light-mode .notes-starry-backdrop {
-  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(1, 94, 251, 0.08) 0%, rgba(245, 245, 247, 0) 75%);
+  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(1, 94, 251, 0.04) 0%, rgba(245, 245, 247, 0) 75%);
 }
 html.light-mode .notes-starry-backdrop::before,
 html.light-mode .notes-starry-backdrop::after {
   display: none;
 }
 
-html.light-mode .star-glyph,
-html.light-mode .divider-star { text-shadow: none; }
-html.light-mode .notes-viewport .main-title { color: #1d1d1f; }
+html.light-mode .notes-viewport .main-title {
+  color: #1d1d1f;
+  background: linear-gradient(180deg, #1d1d1f 40%, #86868b 100%) !important;
+  -webkit-background-clip: text !important;
+}
 html.light-mode .notes-viewport .subtitle { color: #5c5c62; }
 
 html.light-mode .notes-viewport .category-filter-bar { border-bottom-color: rgba(0, 0, 0, 0.08); }
-html.light-mode .notes-viewport .filter-btn { color: rgba(29, 29, 31, 0.48); }
+html.light-mode .notes-viewport .filter-btn { color: rgba(29, 29, 31, 0.46); }
 html.light-mode .notes-viewport .filter-btn:hover { color: #1d1d1f; }
 html.light-mode .notes-viewport .filter-btn.active { color: #1d1d1f !important; }
-html.light-mode .notes-viewport .filter-btn::after { box-shadow: none; }
+html.light-mode .notes-viewport .filter-btn::after { background: #1d1d1f; }
 
 html.light-mode .note-item { border-bottom-color: rgba(0, 0, 0, 0.08); }
-html.light-mode .note-item:hover:not(.is-focused) { background: rgba(1, 94, 251, 0.03); }
-html.light-mode .notes-viewport .active-indicator { box-shadow: none; }
+html.light-mode .note-item:hover:not(.is-focused) { background: rgba(0, 0, 0, 0.02); }
+html.light-mode .notes-viewport .active-indicator { background: rgba(29, 29, 31, 0.45); }
 html.light-mode .folio-num { color: rgba(29, 29, 31, 0.34); }
-html.light-mode .bg-quote-mark { color: rgba(1, 94, 251, 0.12); }
+html.light-mode .note-item:hover .folio-num { color: rgba(29, 29, 31, 0.72); }
+html.light-mode .notes-viewport .category-tag { color: rgba(29, 29, 31, 0.46); }
 html.light-mode .item-quote { color: #1d1d1f; }
 html.light-mode .note-item:hover .item-quote { color: #000000; }
 html.light-mode .item-sub-meta { color: #6e6e73; }
-html.light-mode .item-action { color: rgba(0, 0, 0, 0.34); }
+html.light-mode .item-action { color: rgba(0, 0, 0, 0.32); }
+html.light-mode .note-item:hover .item-action { color: #1d1d1f; }
 
 html.light-mode .note-item.is-focused {
-  background: #ffffff !important;
-  border-color: rgba(0, 0, 0, 0.08) !important;
-  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-left-color: rgba(29, 29, 31, 0.38) !important;
+  border-top-color: rgba(0, 0, 0, 0.1) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+  box-shadow: none;
 }
-html.light-mode .note-item.is-focused .item-quote { color: #1d1d1f; }
+html.light-mode .note-item.is-focused .category-tag { color: rgba(29, 29, 31, 0.48); }
+html.light-mode .note-item.is-focused .item-quote { color: #161618; }
 html.light-mode .note-item.is-focused .item-sub-meta { color: #6e6e73; }
-html.light-mode .divider-line { background: linear-gradient(90deg, transparent, rgba(1, 94, 251, 0.3), transparent); }
-html.light-mode .book-article { color: #26262a; }
-html.light-mode .back-link-btn {
-  background: rgba(0, 0, 0, 0.035);
-  border-color: rgba(0, 0, 0, 0.1);
-  color: #3a3a3c;
-}
-html.light-mode .back-link-btn:hover {
-  background: var(--themeColor, #015EFB);
-  border-color: var(--themeColor, #015EFB);
-  color: #ffffff;
-}
+html.light-mode .divider-line { background: rgba(29, 29, 31, 0.22); }
+html.light-mode .book-article { color: #2c2c30; }
+html.light-mode .bottom-back-bar { border-top-color: rgba(0, 0, 0, 0.08); }
+html.light-mode .back-link-btn { color: #636366; }
+html.light-mode .back-link-btn:hover { color: #1d1d1f; }
 
 /* 10. 降级与减弱动效 */
 html.perf-degraded .notes-starry-backdrop::before,
@@ -628,22 +579,13 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
   .notes-viewport .animate-entrance { animation: none !important; opacity: 1 !important; filter: none !important; }
 }
 
-/* 11. 此刻一语（每次刷新随机抽取的卷首拾句卡） */
+/* 11. 此刻一语（纸媒卷首题记风格，无卡片光晕与大引号水印） */
 .featured-epigraph {
   position: relative;
-  padding: 26px 30px 24px;
-  border-radius: 22px;
-  background: linear-gradient(155deg, rgba(1, 94, 251, 0.08) 0%, rgba(16, 20, 32, 0.62) 55%, rgba(255, 255, 255, 0.02) 100%);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: border-color 0.28s ease, box-shadow 0.28s ease;
-}
-
-.featured-epigraph:hover {
-  border-color: rgba(1, 94, 251, 0.34);
-  box-shadow: 0 18px 46px rgba(1, 94, 251, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 24px 0 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
 }
 
 .epigraph-top {
@@ -651,58 +593,57 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .epigraph-label {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--themeColor, #015EFB);
+  gap: 8px;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: rgba(235, 238, 245, 0.48);
 }
 
-.epigraph-star {
-  font-size: 0.72rem;
+.epigraph-kicker {
+  color: rgba(235, 238, 245, 0.72);
 }
 
 .epigraph-sep {
-  opacity: 0.4;
+  opacity: 0.35;
 }
 
 .epigraph-cat {
-  color: rgba(235, 238, 245, 0.58);
-  font-weight: 500;
-  letter-spacing: 0.06em;
+  color: rgba(235, 238, 245, 0.44);
+  font-weight: 400;
+  letter-spacing: 0.1em;
 }
 
 .epigraph-shuffle-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(235, 238, 245, 0.72);
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: rgba(235, 238, 245, 0.48);
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  transition: all 0.22s ease;
+  transition: color 0.22s ease;
 }
 
 .epigraph-shuffle-btn svg {
   width: 12px;
   height: 12px;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .epigraph-shuffle-btn:hover {
-  border-color: var(--themeColor, #015EFB);
   color: #ffffff;
-  background: rgba(1, 94, 251, 0.18);
 }
 
 .epigraph-shuffle-btn.is-spinning svg {
@@ -715,29 +656,23 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding-left: 20px;
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+  transition: border-color 0.28s ease;
 }
 
-.epigraph-mark {
-  position: absolute;
-  left: -10px;
-  top: -16px;
-  font-family: 'Noto Serif SC', serif;
-  font-size: 4rem;
-  line-height: 1;
-  color: rgba(1, 94, 251, 0.16);
-  pointer-events: none;
-  user-select: none;
+.epigraph-body:hover {
+  border-left-color: rgba(255, 255, 255, 0.62);
 }
 
 .epigraph-text {
   margin: 0;
-  padding-left: 16px;
   font-family: 'Noto Serif SC', 'Songti SC', serif;
-  font-size: clamp(1.22rem, 2.2vw, 1.52rem);
-  font-weight: 600;
-  line-height: 1.68;
-  color: #ffffff;
-  letter-spacing: 0.02em;
+  font-size: clamp(1.22rem, 2.15vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.78;
+  color: rgba(248, 250, 252, 0.95);
+  letter-spacing: 0.03em;
 }
 
 .epigraph-footer {
@@ -745,16 +680,15 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-left: 16px;
 }
 
 .epigraph-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-size: 0.86rem;
-  color: rgba(220, 226, 240, 0.56);
+  font-size: 0.85rem;
+  color: rgba(220, 226, 240, 0.52);
 }
 
 .epigraph-dash {
@@ -767,18 +701,19 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
   gap: 5px;
   font-family: 'Noto Serif SC', serif;
   font-size: 0.78rem;
+  letter-spacing: 0.06em;
   color: rgba(220, 226, 240, 0.42);
-  transition: color 0.25s ease, transform 0.25s ease;
+  transition: color 0.25s ease;
 }
 
 .epigraph-open-cue svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   transition: transform 0.25s ease;
 }
 
 .epigraph-body:hover .epigraph-open-cue {
-  color: var(--themeColor, #015EFB);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .epigraph-body:hover .epigraph-open-cue svg {
@@ -786,32 +721,391 @@ html.perf-degraded .note-item.is-focused { backdrop-filter: none !important; -we
 }
 
 html.light-mode .featured-epigraph {
-  background: linear-gradient(155deg, rgba(1, 94, 251, 0.045) 0%, #ffffff 62%);
-  border-color: rgba(0, 0, 0, 0.075);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  border-top-color: rgba(0, 0, 0, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.08);
 }
-html.light-mode .featured-epigraph:hover {
-  border-color: rgba(1, 94, 251, 0.28);
-  box-shadow: 0 14px 36px rgba(1, 94, 251, 0.08);
-}
-html.light-mode .epigraph-cat { color: rgba(29, 29, 31, 0.5); }
-html.light-mode .epigraph-shuffle-btn {
-  background: rgba(0, 0, 0, 0.035);
-  border-color: rgba(0, 0, 0, 0.08);
-  color: #48484a;
-}
-html.light-mode .epigraph-shuffle-btn:hover {
-  background: var(--themeColor, #015EFB);
-  border-color: var(--themeColor, #015EFB);
-  color: #ffffff;
-}
-html.light-mode .epigraph-text { color: #1d1d1f; }
+html.light-mode .epigraph-kicker { color: rgba(29, 29, 31, 0.72); }
+html.light-mode .epigraph-cat { color: rgba(29, 29, 31, 0.44); }
+html.light-mode .epigraph-shuffle-btn { color: rgba(29, 29, 31, 0.48); }
+html.light-mode .epigraph-shuffle-btn:hover { color: #1d1d1f; }
+html.light-mode .epigraph-body { border-left-color: rgba(0, 0, 0, 0.16); }
+html.light-mode .epigraph-body:hover { border-left-color: rgba(0, 0, 0, 0.56); }
+html.light-mode .epigraph-text { color: #161618; }
 html.light-mode .epigraph-meta { color: #6e6e73; }
-html.light-mode .epigraph-open-cue { color: rgba(0, 0, 0, 0.36); }
-html.perf-degraded .featured-epigraph { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.light-mode .epigraph-open-cue { color: rgba(0, 0, 0, 0.38); }
+html.light-mode .epigraph-body:hover .epigraph-open-cue { color: #1d1d1f; }
 
 @media (max-width: 640px) {
-  .featured-epigraph { padding: 20px 18px; }
-  .epigraph-text { padding-left: 8px; font-size: 1.15rem; }
-  .epigraph-footer { padding-left: 8px; flex-wrap: wrap; }
+  .featured-epigraph { padding: 20px 0; }
+  .epigraph-body { padding-left: 14px; }
+  .epigraph-text { font-size: 1.14rem; }
+  .epigraph-footer { flex-wrap: wrap; }
+}
+
+.note-item:not(.is-expanded) { content-visibility: auto; contain-intrinsic-size: auto 130px; }
+
+/* 12. 悬浮卷页阅读浮层（位于列表上层，不撑开或折叠列表空间） */
+.notes-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.notes-sheet-overlay.is-open {
+  pointer-events: auto;
+  visibility: visible;
+  opacity: 1;
+}
+
+.notes-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 8, 14, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.notes-sheet-clip {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.notes-sheet-wrap {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.notes-sheet-panel {
+  position: relative;
+  width: min(720px, calc(100vw - 36px));
+  max-height: min(82vh, 760px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 2px solid rgba(255, 255, 255, 0.36);
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 10px 10px 0;
+  background: rgba(13, 15, 22, 0.96);
+  box-shadow: 0 26px 76px rgba(0, 0, 0, 0), 0 8px 24px rgba(0, 0, 0, 0);
+  transition: box-shadow 0.28s ease;
+  padding: 2.6rem 3rem 2.3rem;
+  box-sizing: border-box;
+  will-change: clip-path, opacity;
+}
+
+.notes-sheet-panel.is-settled {
+  box-shadow: 0 26px 76px rgba(0, 0, 0, 0.56), 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.notes-sheet-panel::-webkit-scrollbar {
+  width: 5px;
+}
+.notes-sheet-panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
+}
+
+.sheet-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sheet-category {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(235, 238, 245, 0.46);
+}
+
+.sheet-close-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: rgba(235, 238, 245, 0.42);
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.2s ease;
+}
+
+.sheet-close-x:hover {
+  color: #ffffff;
+}
+
+.sheet-close-x svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sheet-quote {
+  margin: 0;
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: clamp(1.38rem, 2.5vw, 1.82rem);
+  font-weight: 500;
+  line-height: 1.65;
+  letter-spacing: 0.025em;
+  color: #f8fafc;
+  text-align: left;
+}
+
+.sheet-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
+  font-size: 0.88rem;
+  color: rgba(220, 226, 238, 0.56);
+}
+
+.sheet-divider {
+  width: 44px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.24);
+  margin: 26px 0 28px 0;
+}
+
+.sheet-article {
+  max-width: 64ch;
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 1.04rem;
+  line-height: 2.06;
+  color: rgba(232, 236, 242, 0.86);
+  letter-spacing: 0.025em;
+  text-align: left;
+}
+
+.sheet-article p {
+  margin: 0 0 1.5em 0;
+}
+
+.sheet-article p:last-child {
+  margin-bottom: 0;
+}
+
+.sheet-footer {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 2.8rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* 列表内隐藏源赏析 DOM，仅作为 SSR 内容源与浮层模板，绝不撑开列表 */
+.note-item .item-expanded-wrapper {
+  display: none !important;
+}
+
+html.light-mode .notes-sheet-scrim {
+  background: rgba(242, 242, 245, 0.68);
+}
+html.light-mode .notes-sheet-panel {
+  background: #fbfbfa;
+  border-left-color: rgba(29, 29, 31, 0.42);
+  border-top-color: rgba(0, 0, 0, 0.08);
+  border-right-color: rgba(0, 0, 0, 0.06);
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0), 0 6px 18px rgba(15, 23, 42, 0);
+}
+html.light-mode .notes-sheet-panel.is-settled {
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.13), 0 6px 18px rgba(15, 23, 42, 0.07);
+}
+html.light-mode .notes-sheet-panel::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.16);
+}
+html.light-mode .sheet-category { color: rgba(29, 29, 31, 0.48); }
+html.light-mode .sheet-close-x { color: rgba(29, 29, 31, 0.42); }
+html.light-mode .sheet-close-x:hover { color: #161618; }
+html.light-mode .sheet-quote { color: #161618; }
+html.light-mode .sheet-meta { color: #6e6e73; }
+html.light-mode .sheet-divider { background: rgba(29, 29, 31, 0.22); }
+html.light-mode .sheet-article { color: #2c2c30; }
+html.light-mode .sheet-footer { border-top-color: rgba(0, 0, 0, 0.08); }
+
+html.perf-degraded .notes-sheet-scrim {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 768px) {
+  .notes-sheet-overlay {
+    z-index: 120;
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .notes-sheet-slot {
+    display: none !important;
+  }
+
+  .notes-sheet-clip {
+    z-index: 122;
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .notes-sheet-wrap {
+    width: 100%;
+    height: 100%;
+    transform-origin: center bottom;
+  }
+
+  .notes-sheet-panel {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+    background: #0c0e15;
+    box-shadow: none !important;
+    padding: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html.light-mode .notes-sheet-panel {
+    background: #fbfbfa;
+    box-shadow: none !important;
+  }
+
+  .sheet-inner {
+    min-height: 100%;
+    padding: 0 24px calc(32px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+
+  .sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -24px 26px;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 14px 24px;
+    background: rgba(12, 14, 21, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  html.light-mode .sheet-header {
+    background: rgba(251, 251, 250, 0.9);
+    border-bottom-color: rgba(0, 0, 0, 0.07);
+  }
+
+  .sheet-category {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+  }
+
+  .sheet-close-x {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(235, 238, 245, 0.72);
+  }
+
+  html.light-mode .sheet-close-x {
+    background: rgba(0, 0, 0, 0.05);
+    color: rgba(29, 29, 31, 0.68);
+  }
+
+  .sheet-quote {
+    font-size: 1.46rem;
+    line-height: 1.62;
+    letter-spacing: 0.03em;
+  }
+
+  .sheet-meta {
+    margin-top: 14px;
+    font-size: 0.9rem;
+    letter-spacing: 0.03em;
+  }
+
+  .sheet-divider {
+    width: 38px;
+    margin: 26px 0 28px;
+  }
+
+  .sheet-article {
+    max-width: 100%;
+    font-size: 1.05rem;
+    line-height: 2.04;
+    letter-spacing: 0.032em;
+  }
+
+  .sheet-article p {
+    margin: 0 0 1.65em 0;
+  }
+
+  .sheet-footer {
+    margin-top: auto;
+    padding-top: 28px;
+    padding-bottom: 6px;
+  }
+
+  .sheet-footer .back-link-btn {
+    padding: 8px 0;
+    font-size: 0.92rem;
+  }
+}
+
+/* 竖线插槽（点击后保持常亮不关闭，卷页如光盘般从竖线中间弹出与吸入） */
+.notes-sheet-slot {
+  position: fixed;
+  z-index: 95;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.78);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+html.light-mode .notes-sheet-slot {
+  background: rgba(29, 29, 31, 0.72);
+}
+
+.no-orphan {
+  white-space: nowrap;
+}
+
+.sheet-quote,
+.sheet-article p,
+.item-quote,
+.epigraph-text {
+  text-wrap: pretty;
 }

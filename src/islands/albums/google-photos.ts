@@ -53,7 +53,8 @@ export async function fetchAllPhotos(): Promise<{ photos: PhotoData[], errorMsg:
             try {
               let dataStr = dataBlockMatch[1].trim();
               if (dataStr.endsWith(',')) dataStr = dataStr.slice(0, -1);
-              const parsedData = new Function(`return ${dataStr};`)();
+              // 安全 JSON 解析：禁用 eval / new Function，彻底消除远端载荷代码注入风险
+              const parsedData = JSON.parse(dataStr);
 
               const extracted = extractPhotosSafely(parsedData);
               if (extracted.length > 10) {

@@ -114,7 +114,8 @@ export const initFriendsPage = (root, signal) => {
 
 registerIsland('friends-page', {
   selector: '.friends-viewport',
-  strategy: 'immediate',
+  strategy: 'idle',
+  idleTimeout: 500,
   mount({ root, signal }) {
     initFriendsPage(root, signal);
   },

@@ -72,21 +72,10 @@ function ensureJsMediaTags() {
   }
 
   function runJsMediaTags(url, callbacks) {
-    if (window.jsmediatags) {
-      window.jsmediatags.read(url, callbacks);
-      return;
-    }
-    let retries = 0;
-    const timer = setInterval(() => {
-      retries++;
-      if (window.jsmediatags) {
-        clearInterval(timer);
-        window.jsmediatags.read(url, callbacks);
-      } else if (retries > 30) {
-        clearInterval(timer);
-        if (callbacks.onError) callbacks.onError('jsmediatags timeout');
-      }
-    }, 100);
+    ensureJsMediaTags().then((lib) => {
+      if (lib) lib.read(url, callbacks);
+      else if (callbacks.onError) callbacks.onError('jsmediatags unavailable');
+    });
   }
 
   const checkDegraded = () => document.documentElement.classList.contains('perf-degraded') || sessionStorage.getItem('quasar-perf') === 'degraded';
@@ -101,22 +90,61 @@ function ensureJsMediaTags() {
     return { title: filename.trim(), artist: '' };
   }
 
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+        case g: h = ((b - r) / d + 2) / 6; break;
+        default: h = ((r - g) / d + 4) / 6; break;
+      }
+    }
+    return [h * 360, s, l];
+  }
+
+  function hslToCss(h, s, l) {
+    return `hsl(${Math.round(((h % 360) + 360) % 360)}, ${Math.round(Math.min(1, Math.max(0, s)) * 100)}%, ${Math.round(Math.min(1, Math.max(0, l)) * 100)}%)`;
+  }
+
+  let lastMeshPalette = null;
+  function applyMeshPalette(palette) {
+    if (!palette) return;
+    lastMeshPalette = palette;
+    const isLight = document.documentElement.classList.contains('light-mode');
+    const set = isLight ? palette.light : palette.dark;
+    document.documentElement.style.setProperty('--degraded-dominant', set.c4);
+    if (checkDegraded()) return;
+    const b1 = document.getElementById('blob-1');
+    const b2 = document.getElementById('blob-2');
+    const b3 = document.getElementById('blob-3');
+    const b4 = document.getElementById('blob-4');
+    if (b1) b1.style.backgroundColor = set.c1;
+    if (b2) b2.style.backgroundColor = set.c2;
+    if (b3) b3.style.backgroundColor = set.c3;
+    if (b4) b4.style.backgroundColor = set.c4;
+  }
+
+  if (typeof MutationObserver !== 'undefined' && !window.__quasarMusicThemeObs) {
+    window.__quasarMusicThemeObs = new MutationObserver(() => {
+      if (lastMeshPalette) applyMeshPalette(lastMeshPalette);
+      if (typeof window.__quasarRefreshLyricsTheme === 'function') window.__quasarRefreshLyricsTheme();
+    });
+    window.__quasarMusicThemeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  }
+
   async function updateFluidMeshBackground(imgSrc) {
     if (!imgSrc) return;
-    const applyColors = (colors) => {
-      document.documentElement.style.setProperty('--degraded-dominant', colors.c4);
-      if (checkDegraded()) return;
-      const b1 = document.getElementById('blob-1');
-      const b2 = document.getElementById('blob-2');
-      const b3 = document.getElementById('blob-3');
-      const b4 = document.getElementById('blob-4');
-      if (b1) b1.style.backgroundColor = colors.c1;
-      if (b2) b2.style.backgroundColor = colors.c2;
-      if (b3) b3.style.backgroundColor = colors.c3;
-      if (b4) b4.style.backgroundColor = colors.c4;
-    };
-    const cachedColors = await idbGet(STORES.MESH, imgSrc);
-    if (cachedColors) { applyColors(cachedColors); return; }
+    const cacheKey = `v2:${imgSrc}`;
+    const cachedPalette = await idbGet(STORES.MESH, cacheKey);
+    if (cachedPalette && cachedPalette.dark && cachedPalette.light) {
+      applyMeshPalette(cachedPalette);
+      return;
+    }
     const img = new Image();
     if (imgSrc.startsWith('http://') || imgSrc.startsWith('https://')) img.crossOrigin = 'Anonymous';
     img.onload = async () => {
@@ -126,9 +154,46 @@ function ensureJsMediaTags() {
       ctx.drawImage(img, 0, 0, 12, 12);
       const data = ctx.getImageData(0, 0, 12, 12).data;
       const getRgb = (idx) => `rgb(${data[idx * 4]}, ${data[idx * 4 + 1]}, ${data[idx * 4 + 2]})`;
-      const colors = { c1: getRgb(14), c2: getRgb(22), c3: getRgb(118), c4: getRgb(130) };
-      await idbSet(STORES.MESH, imgSrc, colors);
-      applyColors(colors);
+
+      // 暗色模式保留原汁原味的深邃取色
+      const dark = { c1: getRgb(14), c2: getRgb(22), c3: getRgb(118), c4: getRgb(130) };
+
+      // 浅色模式：与暗色模式同源的真实区域均值取色（不被角落小色块误导），温和控制饱和度防溢出，明度落于舒适通透中调
+      const sampleRegionAvg = (x0, x1, y0, y1) => {
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = y0; y < y1; y++) {
+          for (let x = x0; x < x1; x++) {
+            const idx = (y * 12 + x) * 4;
+            r += data[idx]; g += data[idx + 1]; b += data[idx + 2]; n++;
+          }
+        }
+        return rgbToHsl(r / n, g / n, b / n);
+      };
+
+      const regions = [
+        sampleRegionAvg(1, 6, 1, 6),   // 左上主视觉区
+        sampleRegionAvg(6, 11, 1, 6),  // 右上主视觉区
+        sampleRegionAvg(1, 6, 6, 11),  // 左下主视觉区
+        sampleRegionAvg(6, 11, 6, 11), // 右下主视觉区
+      ];
+
+      const tuneLightNatural = ([h, s, l], idx) => {
+        // 忠实保留封面原色相，克制饱和度上限（<=0.56）避免荧光溢出，柔和映射到 36%~52% 通透中明度以衬托纯白歌词
+        const targetSat = Math.min(0.56, s > 0.08 ? s * 0.92 : s);
+        const targetLum = Math.min(0.52, Math.max(0.36, 0.36 + l * 0.18 + (idx % 2) * 0.02));
+        return hslToCss(h, targetSat, targetLum);
+      };
+
+      const light = {
+        c1: tuneLightNatural(regions[0], 0),
+        c2: tuneLightNatural(regions[1], 1),
+        c3: tuneLightNatural(regions[2], 2),
+        c4: tuneLightNatural(regions[3], 3),
+      };
+
+      const palette = { dark, light };
+      await idbSet(STORES.MESH, cacheKey, palette);
+      applyMeshPalette(palette);
     };
     img.src = imgSrc;
   }
@@ -161,12 +226,12 @@ function ensureJsMediaTags() {
       return;
     }
 
-    gsap.fromTo('.music-stage', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out', force3D: true });
-    gsap.fromTo(['#cover-box', '.music-meta', '#progress-container', '.music-controls'],
-      { opacity: 0, y: 18, scale: 0.96 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.5, stagger: 0.05, ease: 'power3.out', force3D: true }
+    // 保持首屏封面与标题全程可见以保 LCP 满分，仅做轻量位移入场
+    gsap.fromTo(['.music-meta', '#progress-container', '.music-controls'],
+      { y: 10 },
+      { y: 0, duration: 0.42, stagger: 0.04, ease: 'power3.out', force3D: true, clearProps: 'transform' }
     );
-    gsap.fromTo('.music-right-viewport', { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.55, ease: 'power3.out', delay: 0.08, force3D: true });
+    gsap.fromTo('.music-right-viewport', { x: 12 }, { x: 0, duration: 0.48, ease: 'power3.out', force3D: true, clearProps: 'transform' });
   }
 
   const initEngine = () => {
@@ -177,7 +242,7 @@ function ensureJsMediaTags() {
     const cleanupFns = [];
 
     if (!window.__QUASAR_AUDIO_PLAYER__) {
-      window.__QUASAR_AUDIO_PLAYER__ = new Audio();
+      window.__QUASAR_AUDIO_PLAYER__ = new Audio(); window.__QUASAR_AUDIO_PLAYER__.crossOrigin = 'anonymous';
     }
     const audio = window.__QUASAR_AUDIO_PLAYER__;
 
@@ -201,19 +266,29 @@ function ensureJsMediaTags() {
         const lines = elLyricsWrapper.querySelectorAll('.music-lyric-row');
         if (lines.length) gsap.killTweensOf(lines);
       }
+      window.__quasarRefreshLyricsTheme = null;
       window.__QUASAR_MUSIC_CLEANUP__ = null;
     };
 
     function initBeatAnalyser() {
-      if (audio._beatAnalyserInited || checkDegraded()) return;
+      if (checkDegraded()) return;
       try {
+        if (audio._beatAnalyserInited && audio._analyser && audio._freqData) {
+          audioCtx = audio._audioCtx;
+          analyser = audio._analyser;
+          freqData = audio._freqData;
+          return;
+        }
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         audioCtx = audio._audioCtx || new AudioContext();
         audio._audioCtx = audioCtx;
-        analyser = audioCtx.createAnalyser();
+        analyser = audio._analyser || audioCtx.createAnalyser();
         analyser.fftSize = 256;
         analyser.smoothingTimeConstant = 0.70;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        audio._analyser = analyser;
+        audio._freqData = freqData;
         if (!audio._sourceNode) {
           audio._sourceNode = audioCtx.createMediaElementSource(audio);
           audio._sourceNode.connect(analyser);
@@ -223,7 +298,13 @@ function ensureJsMediaTags() {
       } catch (e) { console.warn('Web Audio API Beat Analyser init warning:', e); }
     }
 
+    function startBeatLoop() {
+      if (rAFBeatId) return;
+      rAFBeatId = requestAnimationFrame(loopBeatAnimation);
+    }
+
     function loopBeatAnimation() {
+      rAFBeatId = null;
       if (!audio.paused) {
         runGSAPLyricsEngine();
         if (!checkDegraded() && analyser && freqData) {
@@ -238,18 +319,29 @@ function ensureJsMediaTags() {
           const bgFluid = document.getElementById('music-bg');
           if (bgFluid) bgFluid.style.transform = `scale3d(${(1.1 * beatScaleLerp).toFixed(4)}, ${(1.1 * beatScaleLerp).toFixed(4)}, 1)`;
         }
-      } else if (!checkDegraded()) {
-        loudnessLerp += (0 - loudnessLerp) * 0.08;
-        beatScaleLerp += (1.0 - beatScaleLerp) * 0.12;
+        rAFBeatId = requestAnimationFrame(loopBeatAnimation);
+        return;
+      }
+      if (!checkDegraded() && Math.abs(beatScaleLerp - 1.0) > 0.001) {
+        loudnessLerp += (0 - loudnessLerp) * 0.12;
+        beatScaleLerp += (1.0 - beatScaleLerp) * 0.15;
         const bgFluid = document.getElementById('music-bg');
         if (bgFluid) bgFluid.style.transform = `scale3d(${(1.1 * beatScaleLerp).toFixed(4)}, ${(1.1 * beatScaleLerp).toFixed(4)}, 1)`;
+        rAFBeatId = requestAnimationFrame(loopBeatAnimation);
+      } else {
+        beatScaleLerp = 1.0;
+        loudnessLerp = 0.0;
       }
-      rAFBeatId = requestAnimationFrame(loopBeatAnimation);
     }
 
-    initFluidAnimation();
+    // 延迟到主线程空闲再启动流体光斑漂移动画，降低首屏 TBT
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => initFluidAnimation(), { timeout: 1500 });
+    } else {
+      setTimeout(() => initFluidAnimation(), 800);
+    }
     if (rAFBeatId) cancelAnimationFrame(rAFBeatId);
-    loopBeatAnimation();
+    if (!audio.paused) { initBeatAnalyser(); startBeatLoop(); }
     if (checkDegraded()) pauseFluidAnimation();
 
     addWindowListener('quasar-perf-status', (e) => {
@@ -417,14 +509,10 @@ function ensureJsMediaTags() {
                 );
 
                 if (newMode === 'lyrics') {
-                  runGSAPLyricsEngine(true);
-                  const rows = elLyricsWrapper.querySelectorAll('.music-lyric-row');
-                  if (rows.length) {
-                    gsap.fromTo(rows, 
-                      { opacity: 0, y: 16 },
-                      { opacity: (i, el) => el.classList.contains('active') ? 1 : 0.32, y: 0, duration: 0.35, stagger: 0.02, ease: 'power2.out', force3D: true, onComplete: () => { isAnimatingView = false; } }
-                    );
-                  } else { isAnimatingView = false; }
+                  requestAnimationFrame(() => {
+                    runGSAPLyricsEngine(true);
+                    isAnimatingView = false;
+                  });
                 } else { isAnimatingView = false; }
               }
             });
@@ -578,7 +666,7 @@ function ensureJsMediaTags() {
     addAudioListener('waiting', () => setPlayButtonState('loading'));
     addAudioListener('canplay', () => { if (audio.paused) setPlayButtonState('play'); });
     addAudioListener('playing', () => {
-      isPlaying = true; setPlayButtonState('pause');
+      isPlaying = true; setPlayButtonState('pause'); initBeatAnalyser(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); startBeatLoop();
       if (elCoverBox && mobileViewMode === 'cover') {
         if (!checkDegraded() && window.gsap) gsap.to(elCoverBox, { scale: 1, duration: 0.6, ease: 'power3.out', force3D: true });
         else elCoverBox.style.transform = 'scale(1)';
@@ -692,7 +780,7 @@ function ensureJsMediaTags() {
       elLyricsWrapper.innerHTML = `<div class="music-countdown-dots" id="lyrics-countdown"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
       lyricsData.forEach((item) => {
         const p = document.createElement('p'); p.className = 'music-lyric-row'; p.innerText = item.text;
-        if (window.gsap) gsap.set(p, { opacity: 0.32, scale: 0.95, y: 0 });
+        p.style.opacity = '0.42'; p.style.filter = 'blur(0px)'; if (window.gsap) gsap.set(p, { scale: 0.96, y: 0 });
         p.addEventListener('click', () => { audio.currentTime = item.time; safePlayAudio(); });
         elLyricsWrapper.appendChild(p);
       });
@@ -705,7 +793,7 @@ function ensureJsMediaTags() {
       const cachedSpec = await idbGet(STORES.SPEC, url);
       if (sessionId !== currentSessionId) return;
       if (cachedSpec) { elQualityBadge.innerText = cachedSpec.text; elQualityBadge.className = cachedSpec.className; return; }
-      elQualityBadge.innerText = '识别中...';
+      const initExt = (url || '').split('.').pop().split('?')[0].toUpperCase(); const initLossless = ['FLAC', 'WAV', 'ALAC', 'APE'].includes(initExt); elQualityBadge.innerText = initExt ? `${initExt} • ${initLossless ? '无损' : '高清'}` : '标准音质'; elQualityBadge.className = `music-quality-badge ${initLossless ? 'lossless' : 'standard'}`;
       if (!url) { elQualityBadge.innerText = '标准音质'; elQualityBadge.className = 'music-quality-badge standard'; return; }
       const ext = url.split('.').pop().split('?')[0].toUpperCase();
       const isLossless = ['FLAC', 'WAV', 'ALAC', 'APE'].includes(ext);
@@ -733,7 +821,7 @@ function ensureJsMediaTags() {
     function updateUI(t, a, alb, c) {
       if (elTitle) elTitle.innerText = t;
       if (elArtistAlbum) elArtistAlbum.innerText = `${a} — ${alb}`;
-      if (c && elCover) { elCover.style.backgroundImage = `url('${c.replace(/'/g, "%27")}')`; updateFluidMeshBackground(c); }
+      if (c && elCover) { elCover.style.backgroundImage = `url('${c.replace(/'/g, "%27")}'), var(--quasar-gravity-placeholder)`; updateFluidMeshBackground(c); }
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: a, album: alb, artwork: c ? [{ src: c }] : [] });
       }
@@ -754,7 +842,7 @@ function ensureJsMediaTags() {
       window.dispatchEvent(new CustomEvent('quasar:lyric-change', { detail: { lyric: '', index: -1 } }));
 
       if (forceReload || !isSameSong) {
-        audio.pause(); isPlaying = false; audio.src = song.audioUrl; audio.load();
+        audio.pause(); isPlaying = false; audio.crossOrigin = 'anonymous'; audio.preload = autoPlay ? 'auto' : 'none'; audio.src = song.audioUrl; if (autoPlay) audio.load();
       } else { isPlaying = !audio.paused; }
 
       const nextCover = song.displayCover || song.coverUrl || DEFAULT_VINYL_COVER;
@@ -866,6 +954,7 @@ function ensureJsMediaTags() {
         console.warn('AudioContext active bypass:', e);
       }
 
+      audio.preload = 'auto';
       const p = audio.play();
       if (p !== undefined) {
         p.then(() => {
@@ -976,40 +1065,128 @@ function ensureJsMediaTags() {
         if (!lines.length) return;
         
         const degraded = checkDegraded();
-        lines.forEach((line, idx) => {
-          const isCurrent = (idx === activeIndex);
-          if (degraded) {
+        const isLight = document.documentElement.classList.contains('light-mode');
+        const activeColor = '#ffffff';
+        const inactiveColor = isLight ? 'rgba(255, 255, 255, 0.46)' : 'rgba(255, 255, 255, 0.36)';
+        const safeActive = activeIndex >= 0 ? activeIndex : 0;
+        const targetLine = lines[safeActive];
+        const scrollY = (targetLine && elLyricsContainer)
+          ? (elLyricsContainer.clientHeight / 2) - (targetLine.offsetTop + (targetLine.offsetHeight / 2))
+          : 0;
+        const isFx = /firefox/i.test(navigator.userAgent);
+
+        // 真实阻尼谐振子弹簧物理曲线（高阻尼轻微回弹：dampingFraction ≈ 0.78，波浪拖尾惯性感更清晰）
+        const makeSpringEase = (stiffness, damping, durationSec) => {
+          const w0 = Math.sqrt(stiffness);
+          const zeta = Math.min(0.98, damping / (2 * w0));
+          const wd = w0 * Math.sqrt(1 - zeta * zeta);
+          const evalAt = (t) => {
+            const env = Math.exp(-zeta * w0 * t);
+            return 1 - env * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+          };
+          const endVal = evalAt(durationSec) || 1;
+          return (p) => {
+            if (p <= 0) return 0;
+            if (p >= 1) return 1;
+            return evalAt(p * durationSec) / endVal;
+          };
+        };
+
+        if (degraded) {
+          lines.forEach((line, idx) => {
+            const isCurrent = (idx === activeIndex);
             line.style.filter = 'none';
             line.classList.toggle('active', isCurrent);
-            if (window.gsap) gsap.set(line, { opacity: isCurrent ? 1 : 0.35, y: 0, filter: 'none' }); 
-          } else {
-            if (!window.gsap) return;
-            const distFar = idx - activeIndex;
-            const isFarOffscreen = (distFar < -5 || distFar > 8);
+            if (window.gsap) gsap.set(line, { opacity: isCurrent ? 1 : 0.38, y: 0, scale: 1, filter: 'none' });
+          });
+          if (targetLine && window.gsap && elLyricsContainer) {
+            gsap.to(elLyricsWrapper, { y: scrollY, duration: 0.35, ease: 'power3.out', overwrite: 'auto', force3D: true });
+          }
+        } else if (window.gsap) {
+          // Apple Music 式逐行独立弹簧波浪滚动：外层容器归零，每一行按与当前行距离独立计算 Stagger Delay 与弹簧参数
+          gsap.set(elLyricsWrapper, { y: 0 });
+          if (countdownEl) {
+            gsap.to(countdownEl, {
+              y: scrollY,
+              duration: forceUpdate ? 0.35 : 0.74,
+              ease: makeSpringEase(175, 20.8, 0.74),
+              overwrite: 'auto',
+              force3D: true,
+            });
+          }
+
+          lines.forEach((line, idx) => {
+            const isCurrent = (idx === activeIndex);
+            const relDist = idx - safeActive;
+            const absDist = Math.abs(relDist);
+            const isFarOffscreen = (relDist < -6 || relDist > 10);
+
             if (isFarOffscreen) {
               line.classList.remove('active');
-              gsap.set(line, { scale: 0.95, opacity: distFar < 0 ? 0.08 : 0.05, color: 'rgba(255, 255, 255, 0.32)', y: distFar > 0 ? 32 : 0, filter: 'none' });
+              line.style.opacity = '0';
+              line.style.color = inactiveColor;
+              line.style.filter = isFx ? 'none' : 'blur(0px)';
+              gsap.set(line, {
+                scale: 0.95,
+                y: scrollY,
+                transformOrigin: '0% 50%',
+              });
               return;
             }
+
+            // 克制舒适的波浪交错延迟（44ms/行，最多叠加 6 行，避免大跨度拖尾致晕），高阻尼低回弹（ζ≈0.86）
+            const staggerDelay = forceUpdate ? 0 : (relDist > 0 ? Math.min(absDist, 6) * 0.044 : Math.min(absDist, 4) * 0.018);
+            const stiffness = Math.max(155, 190 - absDist * 4.2);
+            const damping = Math.max(22.5, 25.0 - absDist * 0.25);
+            const springDur = Math.min(0.76, 0.58 + absDist * 0.022);
+            const springEase = makeSpringEase(stiffness, damping, springDur);
+
+            const targetScale = isCurrent ? 1.07 : (relDist < 0 ? 0.94 : 0.96);
+            if (forceUpdate) {
+              // 初始加载或刚切入移动端歌词页时，直接定位至屏幕正中，避免第一句从顶部导航栏下方掉下来
+              gsap.set(line, { y: scrollY, scale: targetScale, transformOrigin: '0% 50%', force3D: true });
+            } else {
+              gsap.to(line, {
+                y: scrollY,
+                duration: springDur,
+                delay: isCurrent ? 0 : staggerDelay,
+                ease: springEase,
+                overwrite: 'auto',
+                force3D: true,
+              });
+              gsap.to(line, {
+                scale: targetScale,
+                duration: 0.36,
+                delay: 0,
+                ease: 'power2.out',
+                transformOrigin: '0% 50%',
+                overwrite: 'auto',
+                force3D: true,
+              });
+            }
+
+            // 模糊/透明度/文字颜色交由原生 CSS transition 硬件过渡，第 0ms 立即平滑起效，彻底解决移动端/桌面端滞后跳变模糊
             if (isCurrent) {
               line.classList.add('active');
-              gsap.to(line, { scale: 1.1, opacity: 1, color: '#ffffff', y: 0, filter: 'none', duration: 0.55, ease: 'power3.out', transformOrigin: '0% 50%', overwrite: 'auto', force3D: true });
-            } else if (idx < activeIndex) {
+              line.style.opacity = '1';
+              line.style.color = activeColor;
+              line.style.filter = isFx ? 'none' : 'blur(0px)';
+            } else if (relDist < 0) {
+              // 已演唱过的歌词：换行的瞬间立刻顺滑虚化退隐
               line.classList.remove('active');
-              const dist = Math.abs(idx - activeIndex);
-              const blurVal = dist >= 1 ? Math.min(9, 2 + dist * 0.5) : 0;
-              gsap.to(line, { scale: 0.95, opacity: Math.max(0.12, 0.35 - dist * 0.08), color: 'rgba(255, 255, 255, 0.32)', y: 0, filter: blurVal > 0 ? `blur(${blurVal.toFixed(1)}px)` : 'none', duration: 0.5, ease: 'power2.out', transformOrigin: '0% 50%', overwrite: 'auto', force3D: true });
+              const blurVal = (!isFx && absDist >= 1) ? Math.min(9.5, 2.8 + absDist * 1.2) : 0;
+              line.style.opacity = String(Math.max(0.12, (isLight ? 0.34 : 0.30) - absDist * 0.062));
+              line.style.color = inactiveColor;
+              line.style.filter = isFx ? 'none' : `blur(${blurVal.toFixed(1)}px)`;
             } else {
+              // 尚未演唱的歌词：保持更清晰可读（下一句零模糊，更远行仅轻微柔焦）
               line.classList.remove('active');
-              const dist = idx - (activeIndex >= 0 ? activeIndex : 0);
-              const blurVal = dist >= 1 ? Math.min(1, 10 + dist * 5) : 0;
-              gsap.to(line, { scale: 0.95, opacity: Math.max(0.08, 0.35 - dist * 0.08), color: 'rgba(255, 255, 255, 0.32)', y: Math.min(dist * 8, 32), filter: blurVal > 0 ? `blur(${blurVal.toFixed(1)}px)` : 'none', duration: 0.6, delay: Math.min(dist * 0.06, 0.3), ease: 'power3.out', transformOrigin: '0% 50%', overwrite: 'auto', force3D: true });
+              const blurVal = (!isFx && absDist >= 2) ? Math.min(3.0, (absDist - 1) * 0.65) : 0;
+              line.style.opacity = String(Math.max(0.20, (isLight ? 0.54 : 0.46) - absDist * 0.052));
+              line.style.color = inactiveColor;
+              line.style.filter = isFx ? 'none' : `blur(${blurVal.toFixed(1)}px)`;
             }
-          }
-        });
-        const targetLine = lines[activeIndex >= 0 ? activeIndex : 0];
-        if (targetLine && window.gsap && elLyricsContainer) {
-          gsap.to(elLyricsWrapper, { y: (elLyricsContainer.clientHeight / 2) - (targetLine.offsetTop + (targetLine.offsetHeight / 2)), duration: degraded ? 0.35 : 0.7, ease: "power3.out", overwrite: 'auto', force3D: true });
+          });
         }
       }
     }
@@ -1045,6 +1222,7 @@ function ensureJsMediaTags() {
       else loadSong(0, false, false, false, 'next');
     }
 
+    window.__quasarRefreshLyricsTheme = () => runGSAPLyricsEngine(true);
     playPageEntranceAnimation();
   };
 
@@ -1057,7 +1235,6 @@ function ensureJsMediaTags() {
       if (isBooting || mountedStore === storeEl) return;
       isBooting = true;
       try {
-        ensureJsMediaTags();
         await loadGsap(false);
         if (document.getElementById('playlist-data-store') === storeEl) {
           mountedStore = storeEl;

@@ -39,10 +39,42 @@
 </div>
 
 <style>
-  .article-reading-info, .nav-music-info, .album-reading-info { display: none; align-items: center; gap: 6px; opacity: 0; min-width: 0; flex-shrink: 1; transition: opacity 0.22s ease, transform 0.22s ease; }
-  .article-reading-info.active, .nav-music-info.active { display: flex !important; opacity: 1 !important; }
+  .article-reading-info, .nav-music-info, .album-reading-info {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translate3d(8px, 0, 0) scale(0.95);
+    min-width: 0;
+    flex-shrink: 1;
+    transition:
+      max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      margin-left 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      gap 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .article-reading-info.active, .nav-music-info.active {
+    max-width: 280px;
+    margin-left: 6px;
+    gap: 6px;
+    opacity: 1 !important;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
   :global([data-is-album="false"]) .album-reading-info { display: none !important; }
-  :global([data-is-album="true"]) .album-reading-info.active { display: flex !important; opacity: 1 !important; }
+  :global([data-is-album="true"]) .album-reading-info.active {
+    max-width: 280px;
+    margin-left: 6px;
+    gap: 6px;
+    opacity: 1 !important;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 
   .info-divider { color: rgba(255, 255, 255, 0.18); font-weight: 300; margin: 0 2px; flex-shrink: 0; }
   .reading-progress-circle, .music-progress-circle { width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -67,12 +99,20 @@
 
   @media (max-width: 768px) {
     .info-divider { display: none !important; }
+    .article-reading-info.active,
+    .nav-music-info.active,
+    :global([data-is-album="true"]) .album-reading-info.active {
+      max-width: 52vw;
+      margin-left: 8px;
+    }
     .chapter-text-wrapper, .music-text-wrapper, .album-text-wrapper { max-width: 46vw !important; }
     .current-chapter-text, .current-music-text, .current-album-text { font-size: 0.85rem; font-weight: 600; }
     :global(.quasar-navbar.search-active) .article-reading-info,
     :global(.quasar-navbar.search-active) .nav-music-info,
     :global(.quasar-navbar.search-active) .album-reading-info {
       opacity: 0 !important;
+      max-width: 0 !important;
+      margin-left: 0 !important;
       pointer-events: none !important;
       transform: scale(0.92) !important;
     }

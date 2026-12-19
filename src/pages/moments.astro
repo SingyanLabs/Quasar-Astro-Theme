@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 // src/pages/moments.astro
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
@@ -57,7 +58,7 @@ const months = Array.from(new Set(sortedMoments.map(getMonth))).filter(Boolean).
   <div class="split-viewport">
     <aside class="sidebar-timeline animate-sidebar">
       <div class="timeline-header animate-header">
-        <h2>Moments</h2>
+        <h1>Moments</h1>
         <div class="filter-selectors">
           <div class="custom-dropdown" id="year-dropdown" data-value="all">
             <button type="button" class="custom-dropdown-btn" aria-label="选择年份">

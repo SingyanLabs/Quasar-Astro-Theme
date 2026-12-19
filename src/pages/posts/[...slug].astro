@@ -6,6 +6,7 @@ import { SITE_CONFIG } from '../../config.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostSidebar from '../../islands/posts/PostSidebar.astro';
 import '../../islands/posts/detail.css';
+import '../../islands/posts/morph.css';
 
 export async function getStaticPaths() {
   const posts = await getCollection('posts');
@@ -43,28 +44,24 @@ const postDescription = data.description || data.subtitle || `${data.title} · $
   <link slot="head" rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link
     slot="head"
-    rel="preload"
-    as="style"
+    rel="stylesheet"
     href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css"
+    integrity="sha384-zh0CIslj+VczCZtlzBcjt5ppRcsAmDnRem7ESsYwWwg3m/OaJ2l4x7YBZl9Kxxib"
     crossorigin="anonymous"
-    onload="this.onload=null;this.rel='stylesheet'"
   />
-  <noscript slot="head">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css" crossorigin="anonymous" />
-  </noscript>
   <div class="post-detail-viewport" style={`--themeColor: ${themeColor}; --themeColorRgb: ${themeColorRgb};`}>
     <div class="post-detail-container">
       <PostSidebar data={data} pubDate={pubDate} headings={headings} recentPosts={recentPosts} />
 
-      <article class="main-article-content" transition:name={`card-bg-${post.id}`}>
+      <article class="main-article-content" data-post-slug={post.id}>
         {data.cover && (
           <div class="article-cover">
-            <img src={data.cover} alt={data.title} transition:name={`card-cover-${post.id}`} />
+            <img src={data.cover} alt={data.title} />
           </div>
         )}
 
         <header class="article-header">
-          <h1 class="article-title" transition:name={`card-title-${post.id}`}>{data.title}</h1>
+          <h1 class="article-title">{data.title}</h1>
           {data.subtitle && <p class="article-subtitle">{data.subtitle}</p>}
         </header>
 
@@ -76,6 +73,7 @@ const postDescription = data.description || data.subtitle || `${data.title} · $
   </div>
 
   <script>
+    import '../../islands/posts/morph-engine.js';
     import '../../islands/posts/detail-engine.js';
   </script>
 </BaseLayout>

@@ -23,7 +23,7 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
     <div class="progress-fill"></div>
   </div>
 
-  <a href={targetUrl} class="subtle-fallback" id="manual-fallback-link">
+  <a href={targetUrl} class="subtle-fallback" id="manual-fallback-link" rel="noopener noreferrer">
     若未自动跳转，点击此处直接前往 &rarr;
   </a>
 </div>
@@ -240,8 +240,7 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
     document.addEventListener('astro:before-swap', cleanup, { once: true });
   };
 
-  document.addEventListener('DOMContentLoaded', startQuasarConvergence);
-  document.addEventListener('astro:page-load', startQuasarConvergence);
+  document.addEventListener('astro:page-load', () => requestAnimationFrame(startQuasarConvergence));
 </script>
 
 <style>
@@ -286,7 +285,7 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
   .relay-tag {
     font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, Consolas, monospace;
     font-size: 0.7rem;
-    color: var(--themeColor, #015EFB);
+    color: #60a5fa;
     letter-spacing: 0.16em;
     font-weight: 700;
   }
@@ -302,7 +301,7 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
 
   .relay-subtitle {
     font-size: 0.88rem;
-    color: rgba(226, 232, 244, 0.62);
+    color: rgba(226, 232, 244, 0.78);
     line-height: 1.55;
     margin: 0;
   }
@@ -317,8 +316,10 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
   }
 
   .progress-fill {
-    width: 0%;
+    width: 100%;
     height: 100%;
+    transform-origin: left center;
+    transform: scaleX(0);
     background: linear-gradient(90deg, rgba(1, 94, 251, 0.4), var(--themeColor, #015EFB), #93c5fd);
     box-shadow: 0 0 12px rgba(1, 94, 251, 0.7);
     border-radius: 999px;
@@ -326,13 +327,13 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
   }
 
   @keyframes fillProgress {
-    0% { width: 0%; }
-    100% { width: 100%; }
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
   }
 
   .subtle-fallback {
     font-size: 0.76rem;
-    color: rgba(226, 232, 244, 0.45);
+    color: rgba(226, 232, 244, 0.72);
     text-decoration: none;
     transition: color 0.22s ease;
   }
@@ -341,9 +342,10 @@ const { pageTitle = '正在跳转至下一个星系...', pageSubtitle = '随机�
     color: var(--themeColor, #015EFB);
   }
 
+  :global(html.light-mode) .relay-tag { color: #015EFB; }
   :global(html.light-mode) .relay-title { color: #1d1d1f; }
-  :global(html.light-mode) .relay-subtitle { color: #6e6e73; }
+  :global(html.light-mode) .relay-subtitle { color: #55555a; }
   :global(html.light-mode) .progress-track { background: rgba(0, 0, 0, 0.08); }
-  :global(html.light-mode) .subtle-fallback { color: #86868b; }
+  :global(html.light-mode) .subtle-fallback { color: #55555a; }
   :global(html.light-mode) .subtle-fallback:hover { color: var(--themeColor, #015EFB); }
 </style>

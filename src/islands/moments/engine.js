@@ -81,54 +81,9 @@ import { loadGsap } from '../../core/island-scheduler.js';
     } catch (err) {}
   };
 
-  const initImageCache = async () => {
-    const lazyImgs = document.querySelectorAll('img[data-src]');
-    if (!lazyImgs.length) return;
-    try {
-      const db = await getDB();
-      lazyImgs.forEach((img) => {
-        const rawUrl = img.getAttribute('data-src');
-        if (!rawUrl || img.getAttribute('data-idb-loaded') === 'true') return;
-
-        const tx = db.transaction('images', 'readonly');
-        const store = tx.objectStore('images');
-        const req = store.get(rawUrl);
-
-        req.onsuccess = async () => {
-          if (req.result && req.result.base64) {
-            img.src = req.result.base64;
-            img.setAttribute('data-idb-loaded', 'true');
-            if (req.result.width) img.setAttribute('data-width', req.result.width);
-            if (req.result.height) img.setAttribute('data-height', req.result.height);
-          } else {
-            try {
-              const res = await fetch(rawUrl);
-              if (res.ok) {
-                const blob = await res.blob();
-                const base64Str = await blobToBase64(blob);
-                const dimensions = await getImageDimensions(base64Str);
-
-                const writeTx = db.transaction('images', 'readwrite');
-                writeTx.objectStore('images').put({
-                  url: rawUrl,
-                  base64: base64Str,
-                  width: dimensions.width,
-                  height: dimensions.height,
-                  type: blob.type,
-                  size: blob.size,
-                  cachedAt: Date.now()
-                });
-
-                img.src = base64Str;
-                img.setAttribute('data-idb-loaded', 'true');
-              } else { img.src = rawUrl; }
-            } catch (fetchErr) { img.src = rawUrl; }
-          }
-        };
-        req.onerror = () => { img.src = rawUrl; };
-      });
-    } catch (err) {}
-  };
+  // R2 与边缘 CDN 已自带 1 年 immutable 强缓存，由 LazyLoad.astro 单次直连加载即可；
+  // 停用旧版 IndexedDB Base64 二次拉取，彻底消除同一张图同时加载一次 Base64 + 一次 R2 链接的双重请求与闪烁
+  const initImageCache = () => {};
 
   const updateMomentLikeUI = (cardEl, isLiked) => {
     if (!cardEl) return;
@@ -247,8 +202,16 @@ import { loadGsap } from '../../core/island-scheduler.js';
   const isDegradedMode = () => document.documentElement.classList.contains('perf-degraded');
 
   const ensureLoad = (img) => {
-    if (window.triggerImageLoad) window.triggerImageLoad(img);
-    if (img && img.dataset && img.dataset.src) img.src = img.dataset.src;
+    if (!img) return;
+    if (window.triggerImageLoad) {
+      window.triggerImageLoad(img);
+      return;
+    }
+    const nextSrc = img.getAttribute('data-src');
+    if (nextSrc) {
+      if (img.getAttribute('src') !== nextSrc) img.src = nextSrc;
+      img.removeAttribute('data-src');
+    }
   };
 
   const animateCardIn = (card) => {
@@ -569,11 +532,14 @@ import { loadGsap } from '../../core/island-scheduler.js';
 
         if (grid) {
           const imgElements = Array.from(grid.querySelectorAll('.media-box img'));
-          const images = imgElements.map(img => {
-            const realSrc = (img.src && !img.src.startsWith('data:image/svg')) ? img.src : (img.dataset.src || img.src);
+          const images = imgElements.map((img, i) => {
+            const activeSrc = img.currentSrc || img.src || '';
+            const realSrc = (activeSrc && !activeSrc.startsWith('data:image/svg')) ? activeSrc : (img.dataset.src || activeSrc);
+            const rawUrl = (moment && Array.isArray(moment.images) && moment.images[i]) ? moment.images[i] : realSrc;
             return {
               src: realSrc,
               previewSrc: realSrc,
+              exifSrc: rawUrl,
               title: titleText,
               date: dateText,
               location: locText

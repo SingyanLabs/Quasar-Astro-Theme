@@ -8,8 +8,10 @@ body:has(.about-cinematic-viewport) {
   background-color: #030303;
   color: #ffffff;
   width: 100% !important;
-  height: 100dvh !important;
-  overflow: hidden !important;
+  height: auto !important;
+  min-height: 100dvh !important;
+  overflow-x: clip !important;
+  overflow-y: auto !important;
   font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif !important;
   -webkit-font-smoothing: antialiased;
 }
@@ -37,12 +39,28 @@ html.light-mode body:has(.about-cinematic-viewport) {
   background-image: linear-gradient(180deg, #dde9f8 0%, #eff4fb 45%, #f5f5f7 100%) !important;
 }
 
-.about-cinematic-viewport { 
+.about-cinematic-viewport {
   position: relative;
   z-index: 2;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.about-scroll-runway {
+  position: relative;
+  width: 100%;
+  height: 660dvh;
+}
+
+.about-sticky-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
   width: 100vw;
   height: 100dvh;
-  overflow: hidden; 
+  overflow: hidden;
+  perspective: 1400px;
   transform: translateZ(0);
 }
 
@@ -145,7 +163,7 @@ html.light-mode body:has(.about-cinematic-viewport) {
 
 .card-inner-sub {
   font-size: 0.75rem;
-  color: #888888;
+  color: #a1a1aa;
   letter-spacing: 0.15em;
   font-weight: 700;
 }
@@ -865,33 +883,41 @@ html.light-mode .dock-popover-item .dot { background: rgba(0, 0, 0, 0.2) !import
     overflow-y: auto !important;
     overflow-x: hidden;
     justify-content: flex-start !important;
-    padding: 116px 20px 120px 20px !important; 
+    padding: 96px 18px 112px 18px !important;
     scrollbar-width: none;
     box-sizing: border-box;
   }
   .stage-inner::-webkit-scrollbar { display: none; }
 
-  .stage-title-large { font-size: 2.5rem !important; margin-bottom: 24px !important; }
-  .mosaic-main-header, .deepdive-main-header, .retirement-main-header, .tech-main-header, .contact-main-header { font-size: 1.6rem !important; margin-bottom: 4px !important; }
-  .mosaic-main-sub, .deepdive-main-sub, .retirement-main-sub, .tech-main-sub, .contact-main-sub { font-size: 0.82rem !important; margin-bottom: 20px !important; }
+  .stage-title-large { font-size: clamp(2.2rem, 9vw, 2.75rem) !important; margin-bottom: 20px !important; }
+  .mosaic-main-header, .deepdive-main-header, .retirement-main-header, .tech-main-header, .contact-main-header { font-size: 1.5rem !important; margin-bottom: 6px !important; }
+  .mosaic-main-sub, .deepdive-main-sub, .retirement-main-sub, .tech-main-sub, .contact-main-sub { font-size: 0.82rem !important; line-height: 1.55 !important; margin-bottom: 18px !important; }
   
-  .avatar-wrapper { width: 64px !important; height: 64px !important; margin-bottom: 16px !important; border-radius: 18px !important; }
-  .about-avatar-img { border-radius: 17px !important; }
-  .manifesto-claim { margin-top: 24px !important; font-size: 0.9rem !important; text-align: center; }
+  .avatar-wrapper { width: 72px !important; height: 72px !important; margin-bottom: 14px !important; border-radius: 20px !important; }
+  .about-avatar-img { border-radius: 19px !important; }
+  .manifesto-claim { margin-top: 22px !important; font-size: 0.88rem !important; line-height: 1.65 !important; max-width: 330px; text-align: center; }
 
-  .unified-glass-card { padding: 18px 16px !important; border-radius: 18px !important; }
-  .pillar-glass-block { padding: 20px 16px !important; border-radius: 18px !important; }
-  .bento-card { padding: 22px 18px !important; border-radius: 22px !important; }
-  .tech-twin-card { padding: 22px 18px !important; border-radius: 22px !important; }
-  .social-glass-card { padding: 18px 12px !important; border-radius: 18px !important; gap: 8px !important; }
-  .wechat-reward-card { padding: 22px 18px !important; border-radius: 22px !important; gap: 14px !important; }
+  .unified-glass-card { padding: 16px 12px !important; border-radius: 18px !important; will-change: auto !important; }
+  .pillar-glass-block { padding: 18px 16px !important; border-radius: 18px !important; }
+  .bento-card { padding: 20px 16px !important; border-radius: 20px !important; }
+  .tech-twin-card { padding: 20px 16px !important; border-radius: 20px !important; }
+  .social-glass-card { padding: 16px 12px !important; border-radius: 18px !important; gap: 8px !important; }
+  .wechat-reward-card { padding: 20px 16px !important; border-radius: 20px !important; gap: 14px !important; }
 
-  .card-inner-brand { font-size: 1.05rem !important; margin-bottom: 4px !important; }
-  .card-inner-sub { font-size: 0.7rem !important; }
-  .pillar-title { font-size: 1.15rem !important; margin-bottom: 8px !important; }
-  .pillar-desc { font-size: 0.85rem !important; line-height: 1.5 !important; }
+  .card-inner-brand { font-size: 0.96rem !important; margin-bottom: 4px !important; }
+  .card-inner-sub { font-size: 0.72rem !important; }
+  .pillar-title { font-size: 1.1rem !important; margin-bottom: 6px !important; }
+  .pillar-desc { font-size: 0.84rem !important; line-height: 1.55 !important; }
   
-  .skills-grid-wrapper, .deepdive-pillars-matrix { flex-direction: column; gap: 12px !important; width: 100%; }
+  /* 移动端 6 张个人能力卡采用 2×3 紧凑 Bento 网格，首屏一屏完整呈现 */
+  .skills-grid-wrapper {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: 420px;
+  }
+  .deepdive-pillars-matrix { flex-direction: column; gap: 12px !important; width: 100%; }
   .mosaic-cloud-flexbox { gap: 12px 8px !important; padding: 0; width: 100%; }
   .mosaic-drag-card { padding: 8px 14px !important; border-radius: 12px !important; }
   .mosaic-drag-card .card-title { font-size: 0.82rem !important; }
@@ -990,7 +1016,7 @@ html.light-mode .dock-popover-item .dot { background: rgba(0, 0, 0, 0.2) !import
     gap: 10px;
     padding: 10px 14px;
     border-radius: 14px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.78);
     cursor: pointer;
     transition: all 0.25s ease;
   }
@@ -1017,4 +1043,334 @@ html.light-mode .dock-popover-item .dot { background: rgba(0, 0, 0, 0.2) !import
     background: var(--page-theme-color) !important;
     box-shadow: 0 0 10px var(--page-theme-color) !important;
   }
+}
+
+/* 六大模块统一玻璃卡片交错弹性进场动效（fill-mode: backwards 完播即释放 transform，绝不冲突 hover / Draggable） */
+@keyframes aboutTitleRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.97);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes aboutGlassPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0) scale(0.91);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes aboutMosaicCardIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.84) rotate(calc(var(--card-rot, 0deg) * 1.45));
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(var(--card-rot, 0deg));
+    filter: blur(0px);
+  }
+}
+
+@keyframes aboutPillarTiltIn {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(0, 38px, 0) rotateX(11deg) scale(0.92);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes aboutGlassSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-36px, 22px, 0) scale(0.93);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes aboutGlassSlideRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(36px, 22px, 0) scale(0.93);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+/* 第 1 幕：个人能力 */
+#stage-capabilities.stage-entered .anim-s1-avatar {
+  animation: aboutGlassPop 0.58s cubic-bezier(0.22, 1.14, 0.36, 1) 0.02s backwards;
+}
+#stage-capabilities.stage-entered .anim-s1-title {
+  animation: aboutTitleRise 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.07s backwards;
+}
+#stage-capabilities.stage-entered .anim-s1-card {
+  animation: aboutGlassPop 0.64s cubic-bezier(0.22, 1.14, 0.36, 1) backwards;
+}
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(1) { animation-delay: 0.10s; }
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(2) { animation-delay: 0.15s; }
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(3) { animation-delay: 0.20s; }
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(4) { animation-delay: 0.25s; }
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(5) { animation-delay: 0.30s; }
+#stage-capabilities.stage-entered .anim-s1-card:nth-child(6) { animation-delay: 0.35s; }
+#stage-capabilities.stage-entered .anim-s1-claim {
+  animation: aboutTitleRise 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.34s backwards;
+}
+
+/* 第 2 幕：生活切片（玻璃词条错落绽放） */
+#stage-mosaic.stage-entered .mosaic-content-holder {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.02s backwards;
+}
+#stage-mosaic.stage-entered .mosaic-drag-card {
+  animation: aboutMosaicCardIn 0.62s cubic-bezier(0.22, 1.16, 0.36, 1) backwards;
+}
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(1)  { animation-delay: 0.06s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(2)  { animation-delay: 0.09s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(3)  { animation-delay: 0.12s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(4)  { animation-delay: 0.15s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(5)  { animation-delay: 0.18s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(6)  { animation-delay: 0.21s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(7)  { animation-delay: 0.24s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(8)  { animation-delay: 0.27s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(9)  { animation-delay: 0.30s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(10) { animation-delay: 0.33s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(11) { animation-delay: 0.36s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(12) { animation-delay: 0.39s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(13) { animation-delay: 0.42s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(14) { animation-delay: 0.45s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(15) { animation-delay: 0.48s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(16) { animation-delay: 0.51s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(17) { animation-delay: 0.54s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(18) { animation-delay: 0.57s; }
+#stage-mosaic.stage-entered .mosaic-drag-card:nth-child(n+19) { animation-delay: 0.60s; }
+
+/* 第 3 幕：成长底色（三根玻璃支柱 3D 翻正入场） */
+#stage-deepdive.stage-entered .deepdive-main-header {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.02s backwards;
+}
+#stage-deepdive.stage-entered .deepdive-main-sub {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.08s backwards;
+}
+#stage-deepdive.stage-entered .pillar-glass-block {
+  animation: aboutPillarTiltIn 0.72s cubic-bezier(0.22, 1.12, 0.36, 1) backwards;
+}
+#stage-deepdive.stage-entered .pillar-glass-block:nth-child(1) { animation-delay: 0.12s; }
+#stage-deepdive.stage-entered .pillar-glass-block:nth-child(2) { animation-delay: 0.22s; }
+#stage-deepdive.stage-entered .pillar-glass-block:nth-child(3) { animation-delay: 0.32s; }
+
+/* 第 4 幕：退休倒数（Bento 玻璃矩阵错落弹入） */
+#stage-retirement.stage-entered .anim-s4-title-fade {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.02s backwards;
+}
+#stage-retirement.stage-entered .bento-left {
+  animation: aboutGlassSlideLeft 0.66s cubic-bezier(0.22, 1.12, 0.36, 1) 0.10s backwards;
+}
+#stage-retirement.stage-entered .bento-middle-column .bento-mid-row:nth-child(1) .bento-mid-row-inner {
+  animation: aboutGlassPop 0.62s cubic-bezier(0.22, 1.14, 0.36, 1) 0.16s backwards;
+}
+#stage-retirement.stage-entered .bento-middle-column .bento-mid-row:nth-child(2) .bento-mid-row-inner {
+  animation: aboutGlassPop 0.62s cubic-bezier(0.22, 1.14, 0.36, 1) 0.23s backwards;
+}
+#stage-retirement.stage-entered .bento-middle-column .bento-mid-row:nth-child(3) .bento-mid-row-inner {
+  animation: aboutGlassPop 0.62s cubic-bezier(0.22, 1.14, 0.36, 1) 0.30s backwards;
+}
+#stage-retirement.stage-entered .bento-right {
+  animation: aboutGlassSlideRight 0.68s cubic-bezier(0.22, 1.12, 0.36, 1) 0.24s backwards;
+}
+
+/* 第 5 幕：技术栈（左右双玻璃卡对称合拢入场） */
+#stage-techstack.stage-entered .anim-s5-title-fade {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.02s backwards;
+}
+#stage-techstack.stage-entered .tech-card-left {
+  animation: aboutGlassSlideLeft 0.68s cubic-bezier(0.22, 1.12, 0.36, 1) 0.14s backwards;
+}
+#stage-techstack.stage-entered .tech-card-right {
+  animation: aboutGlassSlideRight 0.68s cubic-bezier(0.22, 1.12, 0.36, 1) 0.22s backwards;
+}
+
+/* 第 6 幕：联系与赞赏（社交玻璃矩阵 + 赞赏玻璃卡） */
+#stage-contact.stage-entered .contact-content-holder {
+  animation: aboutTitleRise 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.02s backwards;
+}
+#stage-contact.stage-entered .anim-s6-card {
+  animation: aboutGlassPop 0.60s cubic-bezier(0.22, 1.14, 0.36, 1) backwards;
+}
+#stage-contact.stage-entered .anim-s6-card:nth-child(1) { animation-delay: 0.09s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(2) { animation-delay: 0.14s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(3) { animation-delay: 0.19s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(4) { animation-delay: 0.24s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(5) { animation-delay: 0.29s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(6) { animation-delay: 0.34s; }
+#stage-contact.stage-entered .anim-s6-card:nth-child(n+7) { animation-delay: 0.38s; }
+#stage-contact.stage-entered .anim-s6-reward {
+  animation: aboutGlassSlideRight 0.68s cubic-bezier(0.22, 1.12, 0.36, 1) 0.20s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-stage.stage-entered * {
+    animation: none !important;
+  }
+}
+
+.perf-degraded .story-stage.stage-entered * {
+  animation: none !important;
+}
+
+/* 连续滚动叙事：首屏轻提示 + 右侧章节轨道 */
+.about-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 18;
+  opacity: 0.72;
+  transition: opacity 0.35s ease;
+}
+
+.scroll-cue-label {
+  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: rgba(255, 255, 255, 0.46);
+}
+
+.scroll-cue-line {
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent);
+  animation: aboutScrollCuePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes aboutScrollCuePulse {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.35; transform-origin: top; }
+  50% { transform: scaleY(1); opacity: 0.9; transform-origin: top; }
+}
+
+.about-scroll-rail {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.rail-index {
+  font-family: 'Plus Jakarta Sans', ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.52);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  user-select: none;
+}
+
+.rail-track {
+  position: relative;
+  width: 2px;
+  height: 112px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.rail-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: top center;
+  transform: scaleY(0);
+  background: linear-gradient(180deg, var(--page-theme-color, #015EFB), rgba(255, 255, 255, 0.85));
+  will-change: transform;
+}
+
+.rail-ticks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.rail-tick {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.rail-tick-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.rail-tick:hover .rail-tick-dot {
+  background: rgba(255, 255, 255, 0.72);
+  transform: scale(1.3);
+}
+
+.rail-tick.active .rail-tick-dot {
+  background: var(--page-theme-color, #015EFB);
+  transform: scale(1.45);
+  box-shadow: 0 0 10px var(--page-theme-color, #015EFB);
+}
+
+html.light-mode .scroll-cue-label { color: rgba(29, 29, 31, 0.45); }
+html.light-mode .scroll-cue-line { background: linear-gradient(180deg, rgba(29, 29, 31, 0.45), transparent); }
+html.light-mode .rail-index { color: rgba(29, 29, 31, 0.5); }
+html.light-mode .rail-track { background: rgba(0, 0, 0, 0.1); }
+html.light-mode .rail-tick-dot { background: rgba(0, 0, 0, 0.22); }
+html.light-mode .rail-tick:hover .rail-tick-dot { background: rgba(0, 0, 0, 0.65); }
+
+@media (max-width: 768px) {
+  .about-scroll-runway { height: 580dvh; }
+  .about-scroll-rail { display: none !important; }
+  .about-scroll-cue { bottom: 82px; }
 }
